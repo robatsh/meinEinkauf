@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320" role="img" aria-labelledby="title">
+  <title id="title">meinEinkauf — Marktfrische für alle</title>
+  <circle cx="160" cy="160" r="142" fill="#174C3A"/>
+  <circle cx="160" cy="150" r="104" fill="#FFD166"/>
+  <path d="M77 148h166l-16 108H93z" fill="#F06445"/>
+  <path d="M101 150c3-66 115-66 118 0" fill="none" stroke="#F06445" stroke-width="18" stroke-linecap="round"/>
+  <path d="M121 144c-13-31 1-56 26-67 7 28 3 49-26 67Zm57-6c-3-37 16-57 46-61-2 29-14 51-46 61Z" fill="#46A36D"/>
+  <path d="M143 177c-16 0-25 12-25 27s9 27 25 27h59c16 0 25-12 25-27s-9-27-25-27c-9 0-15 5-20 12-4-7-11-12-20-12-7 0-13 3-18 9-1-3-1-6 0-9Z" fill="#FFF7E8"/>
+  <circle cx="67" cy="77" r="13" fill="#F06445"/><circle cx="258" cy="243" r="12" fill="#FFD166"/>
+</svg>

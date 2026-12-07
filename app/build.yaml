@@ -1,0 +1,14 @@
+targets:
+  $default:
+    builders:
+      drift_dev:
+        options:
+          # ISO-8601-Text mit Millisekunden statt Unix-Sekunden: genauer für
+          # den späteren Abgleich ("last write wins") und lesbar beim Debuggen.
+          store_date_time_values_as_text: true
+          # Schema-Stände für Migrationen: `dart run drift_dev make-migrations`
+          # nach jeder Änderung an den Tabellen (schemaVersion erhöhen!).
+          databases:
+            app: lib/data/database.dart
+          schema_dir: drift_schemas/
+          test_dir: test/drift/

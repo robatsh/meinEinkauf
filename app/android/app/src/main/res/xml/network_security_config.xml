@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android lässt HTTP hier grundsätzlich zu, weil sich private
+     IP-Bereiche (192.168.x usw.) nicht als Domains eintragen lassen.
+     Die eigentliche Regel setzt die App selbst vor jeder Anfrage durch
+     (TransportPolicy in lib/sync/server_api.dart): HTTPS, außer für lokale
+     Entwicklung und – nur im ausdrücklich eingeschalteten
+     Entwicklungsmodus – private Adressen im Heimnetz. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

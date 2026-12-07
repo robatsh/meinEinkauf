@@ -1,0 +1,9 @@
+name: mein_einkauf_shared
+description: Gemeinsames Sync-Protokoll, hybride logische Uhr und Verschlüsselung für App und Server.
+publish_to: none
+environment:
+  sdk: ^3.10.0
+dependencies:
+  cryptography: ^2.9.0
+dev_dependencies:
+  test: ^1.25.0

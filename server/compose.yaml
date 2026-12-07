@@ -1,0 +1,24 @@
+services:
+  einkauf:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    ports:
+      - "127.0.0.1:18080:8080"
+    environment:
+      EINKAUF_ORIGIN: "${EINKAUF_ORIGIN:-}"
+      EINKAUF_DEV_ALLOW_LAN_HTTP: "${EINKAUF_DEV_ALLOW_LAN_HTTP:-0}"
+      EINKAUF_REGISTRATION: "${EINKAUF_REGISTRATION:-open}"
+      EINKAUF_TRUST_PROXY: "${EINKAUF_TRUST_PROXY:-auto}"
+    volumes:
+      - einkauf-data:/data
+      # Sicherungen auf dem Host, damit sie auch ein gelöschtes Volume
+      # überleben. Der Ordner muss dem Container-Benutzer gehören:
+      #   mkdir -p backups && sudo chown 10001:10001 backups
+      # Sonst sichert der Server mit Warnung ins Volume (backups-intern).
+      - ${EINKAUF_BACKUP_HOST_DIR:-./backups}:/data/backups
+      # Optional einen eigenen Web-Build über das mitgelieferte /web legen:
+      # - ../app/build/web:/web:ro
+
+volumes:
+  einkauf-data:
