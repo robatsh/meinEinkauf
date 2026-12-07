@@ -73,6 +73,9 @@ enum RemoveStatus { removed, householdDeleted, notMember, lastOwner }
 
 enum RoleStatus { changed, notMember, lastOwner }
 
+/// Ergebnis von [Accounts.setAdmin].
+enum AdminChange { changed, unchanged, notFound, lastAdmin }
+
 enum KeyStatus { stored, epochConflict, unknownDevice, missingDevice }
 
 enum SyncStatus { ok, cursorAhead, resyncRequired, futureTimestamp }
@@ -622,6 +625,37 @@ class Accounts {
     db.execute('UPDATE accounts SET is_admin = 1 WHERE email = ?', [email]);
     return db.updatedRows == 1;
   }
+
+  /// Serveradmins, die sich anmelden können (nicht gesperrt). Ist es
+  /// keiner, bietet der Server die Ersteinrichtung mit Setup-Code an.
+  int get activeAdminCount =>
+      db
+              .select(
+                'SELECT COUNT(*) AS n FROM accounts '
+                'WHERE is_admin = 1 AND disabled = 0',
+              )
+              .first['n']
+          as int;
+
+  /// Adminrolle von [accountId] setzen oder entziehen. Den letzten
+  /// aktiven Admin entzieht sie nie, sonst käme niemand mehr in die
+  /// Verwaltung.
+  AdminChange setAdmin(String accountId, bool admin) => _transaction(() {
+    final row = db.select(
+      'SELECT is_admin, disabled FROM accounts WHERE id = ?',
+      [accountId],
+    ).firstOrNull;
+    if (row == null) return AdminChange.notFound;
+    if ((row['is_admin'] == 1) == admin) return AdminChange.unchanged;
+    if (!admin && row['disabled'] == 0 && activeAdminCount <= 1) {
+      return AdminChange.lastAdmin;
+    }
+    db.execute('UPDATE accounts SET is_admin = ? WHERE id = ?', [
+      admin ? 1 : 0,
+      accountId,
+    ]);
+    return AdminChange.changed;
+  });
 
   // Haushalte
 

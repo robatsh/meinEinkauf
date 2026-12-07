@@ -48,8 +48,9 @@ docs/     Dokumentation
   Einladung per `intent://` an die App.
 - Der Server selbst zeigt nur die Anmeldung zur Verwaltung, den
   Adminbereich für Betreiber und die rechtlichen Texte. Die Betreiberrolle
-  wird über die Server-Kommandozeile vergeben und gewährt keinen Zugang zu
-  Haushalten.
+  gewährt keinen Zugang zu Haushalten. Den ersten Admin bestimmt ein
+  Setup-Code aus dem Server-Log, weitere ernennt ein Admin im Adminbereich
+  (oder `grant-admin`/`revoke-admin` auf der Kommandozeile).
 
 ## Anmeldung und Kontoschlüssel
 

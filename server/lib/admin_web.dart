@@ -125,6 +125,7 @@ extension _AdminWeb on EinkaufServer {
     String? token,
   ) async {
     final name = path == 'admin' ? '' : path.substring('admin/'.length);
+    if (name == _setupAction) return _setupRoute(request, token);
     final modules = _adminModules;
     final get = request.method == 'GET';
     final module = get
@@ -144,10 +145,93 @@ extension _AdminWeb on EinkaufServer {
     final account = await accounts.account(token);
     if (account == null) return _Web._redirect('/login');
     if (account['is_admin'] != 1) {
+      if (get && accounts.activeAdminCount == 0) {
+        return _setupPage(account);
+      }
       return _page(403, 'Zugriff verweigert', '', account: account);
     }
     if (get) return _adminPage(module, request, account);
     return module.actions[name]!(request, account, form);
+  }
+
+  // Ersteinrichtung
+
+  static const _setupAction = 'ersteinrichtung';
+
+  /// Seite „Ersteinrichtung“: angemeldet, aber es gibt noch keinen Admin.
+  Response _setupPage(Row account, {String? error, int status = 200}) {
+    announceSetup();
+    final alert = error == null
+        ? ''
+        : '<p class="notice error" role="alert">${_Web._html(error)}</p>';
+    return _page(status, 'Ersteinrichtung', '''
+      <div class="card">
+        <h1>Ersteinrichtung</h1>
+        <p>Dieser Server hat noch keinen Serveradmin. Mit dem Setup-Code wird
+        dein Konto <strong>${_Web._html(account['email'] as String)}</strong>
+        zum Admin.</p>
+        <p class="muted">Den Code schreibt der Server beim Start in sein Log,
+        z. B. <code>docker compose logs einkauf</code> oder die Log-Ansicht
+        von Portainer bzw. Dockge. Er gilt bis zum nächsten Neustart.</p>
+        $alert
+        <form method="post" action="/admin/$_setupAction">
+          <label>Setup-Code
+            <input name="code" autocomplete="off" autocapitalize="characters"
+              spellcheck="false" maxlength="40" required
+              placeholder="XXXX-XXXX-XXXX-XXXX"></label>
+          <button>Ich werde Admin</button>
+        </form>
+      </div>''', account: account);
+  }
+
+  Future<Response> _setupRoute(Request request, String? token) async {
+    if (request.method != 'POST') return _Web._redirect('/admin');
+    final form = await _Web._formInput(request);
+    if (form == null) return _page(415, 'Formulardaten erforderlich', '');
+    final account = await accounts.account(token);
+    if (account == null) return _Web._redirect('/login');
+    if (account['is_admin'] == 1 || accounts.activeAdminCount > 0) {
+      return _Web._redirect('/admin');
+    }
+    if (!_limiter.allow(_clientIp(request))) {
+      return _setupPage(
+        account,
+        error: 'Zu viele Versuche. Bitte warte einen Moment.',
+        status: 429,
+      );
+    }
+    switch (setupCode.check(form['code'] ?? '')) {
+      case SetupCheck.ok:
+        break;
+      case SetupCheck.replaced:
+        accounts.logSecurityEvent(
+          'admin',
+          'Setup-Code nach ${SetupCode.maxAttempts} Fehlversuchen ersetzt',
+        );
+        return _setupPage(
+          account,
+          error:
+              'Zu viele falsche Codes. Der Server hat einen neuen Code '
+              'ins Log geschrieben.',
+          status: 400,
+        );
+      case SetupCheck.wrong || SetupCheck.inactive:
+        return _setupPage(
+          account,
+          error: 'Der Setup-Code stimmt nicht.',
+          status: 400,
+        );
+    }
+    accounts.setAdmin(account['id'] as String, true);
+    setupCode.clear();
+    accounts.logSecurityEvent(
+      'admin',
+      '${account['email']} (Ersteinrichtung mit Setup-Code)',
+    );
+    stdout.writeln(
+      'Ersteinrichtung abgeschlossen: ${account['email']} ist Serveradmin.',
+    );
+    return _Web._redirect('/admin?ok=ersteinrichtung');
   }
 
   Response _adminPage(
@@ -219,6 +303,24 @@ extension _AdminWeb on EinkaufServer {
   /// Protokolleintrag für eine Änderung durch [account].
   void _audit(Row account, String kind, String detail) =>
       accounts.logSecurityEvent(kind, '$detail (durch ${account['email']})');
+
+  /// Hinweis an das Konto, wenn sich seine Adminrolle ändert.
+  void _adminRoleNotice(String email, bool granted) => _sendInBackground(
+    Mail(
+      to: email,
+      subject: granted
+          ? 'meinEinkauf: Du bist jetzt Serveradmin'
+          : 'meinEinkauf: Adminrechte entzogen',
+      text: granted
+          ? 'Hallo,\n\ndein meinEinkauf-Konto ist jetzt Serveradmin. Die '
+                'Serververwaltung findest du unter /admin.\n\n'
+                'Hast du das nicht erwartet, melde dich bitte beim '
+                'Betreiber des Servers.\n'
+          : 'Hallo,\n\ndie Adminrechte deines meinEinkauf-Kontos wurden '
+                'entzogen. Dein Konto, deine Haushalte und Listen bleiben '
+                'unverändert.\n',
+    ),
+  );
 
   // Übersicht
 
@@ -667,9 +769,22 @@ extension _AdminWeb on EinkaufServer {
           '<input type="hidden" name="id" value="$id">'
           '<input type="hidden" name="aktion" value="$name">'
           '<button class="small $style">$label</button></form>';
+      final admin = row['is_admin'] == 1;
       final actions = row['id'] == me
           ? '<span class="muted">eigenes Konto</span>'
           : '${disabled ? action('entsperren', 'Entsperren', 'secondary') : action('sperren', 'Sperren', 'secondary')}'
+                '${admin
+                    ? '<details><summary>Adminrechte entziehen</summary>'
+                          '<p class="muted">Das Konto bleibt bestehen, nur '
+                          'die Serververwaltung ist dann nicht mehr möglich.</p>'
+                          '${action('admin-entziehen', 'Adminrechte entziehen', 'danger')}</details>'
+                    : disabled
+                    ? ''
+                    : '<details><summary>Zum Admin machen</summary>'
+                          '<p class="muted">Serveradmins sehen alle Konten '
+                          'und ändern alle Einstellungen. Haushalte und '
+                          'Listen sehen sie nicht.</p>'
+                          '${action('admin-geben', 'Zum Serveradmin machen', 'secondary')}</details>'}'
                 '${row['two_factor'] == null ? '' : '<details><summary>2FA abschalten</summary>'
                           '<p class="muted">Nur, wenn jemand Handy und '
                           'Wiederherstellungscodes verloren hat. Prüfe vorher, '
@@ -891,10 +1006,21 @@ extension _AdminWeb on EinkaufServer {
       'loeschen' when accounts.deleteAccount(target) => 'geloescht',
       'zweifaktor-aus' when accounts.disableTwoFactor(target) =>
         'zweifaktor-aus',
+      'admin-geben'
+          when accounts.setAdmin(target, true) == AdminChange.changed =>
+        'admin-ernannt',
+      'admin-entziehen'
+          when accounts.setAdmin(target, false) == AdminChange.changed =>
+        'admin-entzogen',
       _ => null,
     };
     if (notice == null) return _Web._redirect('/admin/konten');
-    _audit(account, 'konto', '$email $notice');
+    if (notice.startsWith('admin-')) {
+      _audit(account, 'admin', '$email $notice');
+      if (email is String) _adminRoleNotice(email, notice == 'admin-ernannt');
+    } else {
+      _audit(account, 'konto', '$email $notice');
+    }
     if (notice == 'zweifaktor-aus' && email is String) {
       _twoFactorNotice(email, 'vom Betreiber ausgeschaltet');
     }

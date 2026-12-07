@@ -13,6 +13,7 @@ import 'firewall.dart';
 import 'limits.dart';
 import 'markdown_lite.dart';
 import 'mail.dart';
+import 'setup_code.dart';
 
 part 'account_routes.dart';
 part 'admin_web.dart';
@@ -75,6 +76,28 @@ class EinkaufServer {
 
   /// Sperrt Scanner (siehe [Firewall]); abschaltbar unter `/admin`.
   final Firewall firewall;
+
+  /// Code für die Ersteinrichtung, solange es keinen Serveradmin gibt.
+  final SetupCode setupCode = SetupCode();
+
+  /// Gibt es keinen aktiven Serveradmin, läuft die Ersteinrichtung: Der
+  /// Server erzeugt einen Setup-Code und schreibt ihn ins Log ([log],
+  /// Standard: stdout). Beim Start und bei jedem Aufruf von `/admin`
+  /// ohne Admin. Gibt es wieder einen Admin, verfällt der Code.
+  void announceSetup({void Function(String line)? log}) {
+    if (accounts.activeAdminCount > 0) {
+      setupCode.clear();
+      return;
+    }
+    final code = setupCode.ensure();
+    if (code == null) return;
+    (log ?? stdout.writeln)(
+      '\nErsteinrichtung: Es gibt noch keinen Serveradmin.\n'
+      '  Setup-Code: $code\n'
+      '  Konto registrieren (App oder /app/), dann /admin öffnen, anmelden\n'
+      '  und den Code eingeben. Der Code gilt bis zum nächsten Neustart.\n',
+    );
+  }
 
   /// Client-IP aus dem letzten Eintrag von `X-Forwarded-For` lesen und
   /// `X-Forwarded-Host` als Adresse der Anfrage nehmen – siehe [ProxyTrust].
