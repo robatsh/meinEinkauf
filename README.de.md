@@ -70,6 +70,7 @@ Der Server liefert auch die Webversion unter `/app/` aus.
 | [Funktionsübersicht](docs/funktionsuebersicht.md) | Was App und Server können |
 | [Architektur und Sicherheit](docs/architektur.md) | Verschlüsselung, Anmeldung, Sync-Protokoll, API-Keys |
 | [Server](server/README.md) | Einrichtung, Verwaltung, REST-API, Updates und Sicherungen |
+| [Tipps und Tricks](docs/tipps-und-tricks.md) | Schnelleingabe, Einheiten, Rückblick-Regeln, Entwickleroptionen, Stolperfallen |
 | [App](app/README.md) | Aufbau, Builds für Android und Web |
 | [API für andere Apps](docs/api-fuer-apps.md) | Artikel aus der eigenen App auf eine Liste setzen (curl, Kotlin, JavaScript) |
 | [Gemeinsames Paket](shared/README.md) | Datenmodell, Sync-Protokoll und Verschlüsselung für App und Server |
