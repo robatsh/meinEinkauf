@@ -71,6 +71,7 @@ The server also serves the web version at `/app/`.
 | [Features](docs/funktionsuebersicht.md) | Everything the app and server can do |
 | [Architecture & security](docs/architektur.md) | Encryption, login, sync protocol, API keys |
 | [Server](server/README.md) | Setup, administration, REST API, updates and backups |
+| [Tips & tricks](docs/tipps-und-tricks.md) | Quick input, units, review rules, developer options, pitfalls (German) |
 | [App](app/README.md) | Structure, building for Android and web |
 | [API for other apps](docs/api-fuer-apps.md) | Add items to a list from your own app (curl, Kotlin, JavaScript) |
 | [Shared package](shared/README.md) | Data model, sync protocol and crypto used by app and server |
