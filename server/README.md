@@ -22,9 +22,11 @@ dart run bin/server.dart
 
 Der Server lauscht standardmäßig auf `127.0.0.1:8080`. Im Browser öffnet
 `http://127.0.0.1:8080/register` das Registrierungsformular. Ein Konto
-braucht ein Passwort mit mindestens 12 Zeichen. Für den Adminzugang
-zuerst das eigene Konto registrieren, dann in einem zweiten Terminal
-im gleichen Verzeichnis ausführen:
+braucht ein Passwort mit mindestens 12 Zeichen. Solange es keinen
+Serveradmin gibt, schreibt der Server beim Start einen **Setup-Code** ins
+Terminal. Eigenes Konto registrieren, unter `/admin` anmelden und den
+Code eingeben – dann ist das Konto Admin. Alternativ in einem zweiten
+Terminal im gleichen Verzeichnis:
 
 ```sh
 dart run bin/server.dart grant-admin admin@example.net
@@ -181,7 +183,7 @@ Einladungslinks `/join#…` leiten zur App.
 
 ## Serververwaltung (`/admin`)
 
-Nur für Konten mit Adminrolle (`grant-admin`, siehe oben). Ein Menüpunkt je
+Nur für Konten mit Adminrolle. Ein Menüpunkt je
 Thema, in Gruppen: Übersicht (Kennzahlen und „Zu prüfen“); Nutzer: Konten,
 Haushalte, Registrierung; Schutz: Sicherheit, Sicherungen; Einstellungen:
 E-Mail, Adresse, Rechtliches. Breit steht das Menü als Seitenleiste links,
@@ -191,6 +193,20 @@ Thema ein `_AdminModule` in `lib/admin_web.dart` (mit `group` und optional
 `badge`); Menü und Routen entstehen aus der Liste `_adminModules`. Ein
 neues Thema ist ein weiterer Eintrag dort.
 
+- **Ersteinrichtung:** Gibt es keinen aktiven Serveradmin (gesperrte
+  zählen nicht), erzeugt der Server beim Start einen Setup-Code
+  (16 Zeichen, z. B. `E340-AH4H-Y2YA-XXCG`) und schreibt ihn ins Log. Wer
+  angemeldet `/admin` öffnet, sieht statt „Zugriff verweigert“ die Seite
+  „Ersteinrichtung“; der richtige Code macht das Konto zum Admin. Der Code
+  liegt nur im Speicher, gilt bis zum nächsten Neustart und wird nach
+  10 Fehlversuchen ersetzt (neuer Code im Log). Ohne Admin führt die
+  Anmeldung unter `/login` direkt dorthin. Steht im Sicherheitsprotokoll.
+- **Adminrolle:** Unter Konten weitere Konten „Zum Serveradmin machen“ oder
+  ihnen die „Adminrechte entziehen“ – mit Eintrag im Sicherheitsprotokoll
+  und Hinweis-Mail an die Person. Die eigene Rolle lässt sich dort nicht
+  entziehen, so bleibt immer ein Admin. Auf der Kommandozeile gibt es
+  `grant-admin` und `revoke-admin`; den letzten aktiven Admin entzieht auch
+  `revoke-admin` nicht.
 - **Registrierung:** offen, nur mit Einladung oder Registrierungscode,
   oder geschlossen. Ein gültiger Einladungslink zu einem Haushalt erlaubt
   die Registrierung auch ohne Code. Den Registrierungscode (mindestens
@@ -255,7 +271,7 @@ neues Thema ist ein weiterer Eintrag dort.
     CGNAT) nie – ist der Proxy nicht als vertrauenswürdig eingestellt,
     träfe eine Sperre sonst alle. Sperren liegen nur im Speicher.
   - *Aktive Sperren* mit „Aufheben“ und ein *Sicherheitsprotokoll*
-    (Sperren, Änderungen in der Verwaltung, `grant-admin`; 90 Tage).
+    (Sperren, Änderungen in der Verwaltung, Adminrolle; 90 Tage).
   - Jede Antwort trägt `Referrer-Policy: same-origin` (nicht `no-referrer`: dann senden Browser bei Formularen `Origin: null`, und die Anmeldung zur Verwaltung scheitert),
     `X-Content-Type-Options`, `Cross-Origin-Opener-Policy`,
     `Cross-Origin-Resource-Policy` und `Permissions-Policy`.
@@ -496,11 +512,16 @@ HTTPS-Reverse-Proxy (nginx, Caddy, Nginx Proxy Manager …).
 
 5. **Eigenes Konto anlegen und zum Admin machen.** Die Registrierung ist
    anfangs offen. In der App oder unter `https://einkauf.example.net/app/`
-   ein Konto registrieren, dann:
+   ein Konto registrieren. Dann den **Setup-Code** aus dem Log holen – im
+   Terminal oder in der Log-Ansicht von Portainer bzw. Dockge:
 
    ```sh
-   docker compose exec einkauf einkauf-server grant-admin du@example.net
+   docker compose logs einkauf | grep Setup-Code
    ```
+
+   `https://einkauf.example.net/admin` öffnen, mit dem neuen Konto anmelden
+   und den Code eingeben. Ohne Browser geht es auch per Kommandozeile:
+   `docker compose exec einkauf einkauf-server grant-admin du@example.net`.
 
 6. **Unter `https://einkauf.example.net/admin` einstellen:**
    - **Adresse der App:** `https://einkauf.example.net`. Sie steht in
@@ -526,6 +547,14 @@ Updates und Wiederherstellung: siehe
 [Update und Datensicherung](#update-und-datensicherung).
 
 ### Befehle im Container
+
+Adminrolle vergeben oder entziehen (den letzten aktiven Admin entzieht
+der Befehl nicht):
+
+```sh
+docker compose exec einkauf einkauf-server grant-admin du@example.net
+docker compose exec einkauf einkauf-server revoke-admin ex@example.net
+```
 
 Testkonten einer Domain aufräumen (ohne `--yes` nur auflisten):
 

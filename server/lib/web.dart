@@ -149,6 +149,11 @@ const _notices = {
   'geloescht': 'Konto gelöscht.',
   'zweifaktor-aus':
       'Zwei-Faktor-Anmeldung abgeschaltet. Die Person bekommt eine E-Mail.',
+  'admin-ernannt': 'Konto ist jetzt Serveradmin.',
+  'admin-entzogen': 'Adminrechte entzogen.',
+  'ersteinrichtung':
+      'Ersteinrichtung abgeschlossen: Du bist jetzt Serveradmin. Weitere '
+      'Admins ernennst du unter Konten.',
   'rolle': 'Rolle geändert.',
   'entfernt':
       'Mitglied entfernt. Ein verbundenes Gerät wechselt automatisch den '
@@ -268,7 +273,10 @@ extension _Web on EinkaufServer {
         if (await accounts.account(token) != null) {
           await accounts.logout(token!);
         }
-        final admin = (await accounts.account(result.token))?['is_admin'] == 1;
+        // Ohne Serveradmin führt die Anmeldung zur Ersteinrichtung.
+        final admin =
+            (await accounts.account(result.token))?['is_admin'] == 1 ||
+            accounts.activeAdminCount == 0;
         return _redirect(
           !_hasWeb
               ? '/konto'

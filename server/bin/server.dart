@@ -43,6 +43,7 @@ Future<void> main(List<String> args) async {
     origins.add(origin);
   }
   final grant = args.length == 2 && args.first == 'grant-admin';
+  final revoke = args.length == 2 && args.first == 'revoke-admin';
   final deleteTest =
       args.length >= 2 &&
       args.length <= 3 &&
@@ -53,9 +54,14 @@ Future<void> main(List<String> args) async {
   final restore =
       (args.length == 2 || (args.length == 3 && args[2] == '--force')) &&
       args.first == 'restore';
-  if (args.isNotEmpty && !grant && !deleteTest && !backupNow && !restore) {
+  if (args.isNotEmpty &&
+      !grant &&
+      !revoke &&
+      !deleteTest &&
+      !backupNow &&
+      !restore) {
     stderr.writeln(
-      'Aufruf: einkauf-server [grant-admin E-MAIL | '
+      'Aufruf: einkauf-server [grant-admin E-MAIL | revoke-admin E-MAIL | '
       'delete-accounts @DOMAIN [--yes] | backup | restore DATEI [--force]]',
     );
     exitCode = 64;
@@ -133,6 +139,29 @@ Future<void> main(List<String> args) async {
       if (!granted) exitCode = 1;
       return;
     }
+    if (revoke) {
+      final email = Accounts.normalizeEmail(args.last);
+      final account = accounts.accountByEmail(email);
+      final result = account == null
+          ? AdminChange.notFound
+          : accounts.setAdmin(account['id'] as String, false);
+      if (result == AdminChange.changed) {
+        accounts.logSecurityEvent(
+          'admin',
+          '$email admin-entzogen (über die Kommandozeile)',
+        );
+      }
+      stdout.writeln(switch (result) {
+        AdminChange.changed => 'Adminrolle entzogen.',
+        AdminChange.unchanged => 'Das Konto ist kein Serveradmin.',
+        AdminChange.notFound => 'Konto nicht gefunden.',
+        AdminChange.lastAdmin =>
+          'Das ist der letzte aktive Serveradmin. Ernenne zuerst einen '
+              'anderen (grant-admin), dann entziehe diesem die Rolle.',
+      });
+      if (result != AdminChange.changed) exitCode = 1;
+      return;
+    }
     final web = Directory(env['EINKAUF_WEB'] ?? 'web');
     final server = EinkaufServer(
       accounts,
@@ -194,6 +223,7 @@ Future<void> main(List<String> args) async {
     if (server.webRoot != null) {
       stdout.writeln('Webversion aus ${server.webRoot!.path} unter /app/');
     }
+    server.announceSetup();
     final shutdown = Completer<void>();
     final signals = [
       // SIGTERM lässt sich unter Windows nicht beobachten.

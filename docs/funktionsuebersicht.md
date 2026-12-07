@@ -33,7 +33,7 @@ Die Android-App und der Browser verwenden dieselbe Flutter-Oberfläche. Das Serv
 | Funktion | Was Betreiber oder Haushalte damit tun können |
 | --- | --- |
 | Selbst betreiben | Den Server mit Docker Compose oder direkt mit Dart betreiben. SQLite speichert die Serverdaten. Für den regulären Zugriff von außen wird HTTPS über einen Reverse-Proxy eingerichtet. |
-| Zugang steuern | Registrierung öffnen, auf Einladungen oder einen Registrierungscode beschränken oder schließen. Eine separate Server-Adminrolle verwaltet den Betrieb. Mitgliedschaft und Rollen in Haushalten werden separat vergeben. |
+| Zugang steuern | Registrierung öffnen, auf Einladungen oder einen Registrierungscode beschränken oder schließen. Eine separate Server-Adminrolle verwaltet den Betrieb. Den ersten Admin richtet man ohne Kommandozeile mit einem Setup-Code aus dem Server-Log ein, weitere werden im Adminbereich ernannt oder entzogen. Mitgliedschaft und Rollen in Haushalten werden separat vergeben. |
 | Konten verwalten | Konten und letzte Aktivität einsehen, Konten sperren, entsperren oder löschen. Für die Sammellöschung lassen sich Treffer nach E-Mail-Domain oder Inaktivität vorab anzeigen. |
 | E-Mail einrichten | SMTP und die öffentliche Adresse für Links hinterlegen, Testmails versenden, E-Mail-Bestätigung verlangen und Admins über neue Konten benachrichtigen lassen. Der Mailversand ermöglicht die Passwortwiederherstellung. |
 | Änderungen verteilen | Der Server speichert die verschlüsselten Änderungen und stellt sie weiteren Geräten des Haushalts bereit. Geräte holen nach einer Unterbrechung fehlende Änderungen nach. |
@@ -53,6 +53,7 @@ Die Android-App und der Browser verwenden dieselbe Flutter-Oberfläche. Das Serv
 
 ## Weiterführende Dokumentation
 
+- [Tipps, Tricks und Praxiswissen](tipps-und-tricks.md)
 - [App entwickeln und bauen](../app/README.md)
 - [Server einrichten, betreiben und sichern](../server/README.md)
 - [Externe Apps anbinden](api-fuer-apps.md)
