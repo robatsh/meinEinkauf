@@ -429,6 +429,24 @@ auf und brauchen kein Netzwerk.
 
 ## Docker und Betrieb
 
+### Schnellstart mit fertigem Image
+
+Für jede Version liegt ein fertiges Image unter
+`ghcr.io/robatsh/meineinkauf` (`:latest`, `:1.0`, `:1.0.0`; der Stand von
+`main` als `:edge`). Ohne Repo und ohne eigenen Bau:
+
+```sh
+mkdir meineinkauf && cd meineinkauf
+curl -fsSLO https://raw.githubusercontent.com/robatsh/meinEinkauf/main/server/compose.image.yaml
+mkdir -p backups && sudo chown 10001:10001 backups
+docker compose -f compose.image.yaml up -d
+curl -fsS http://127.0.0.1:18080/health
+```
+
+Update: `docker compose -f compose.image.yaml pull` und danach erneut
+`up -d`. Vor jeder Datenbankmigration legt der Server selbst eine
+Sicherung an. Weiter mit dem Reverse-Proxy (Schritt 4 unten).
+
 ### Server einrichten (Schritt für Schritt)
 
 Voraussetzungen: ein Linux-Rechner mit Docker und Docker Compose, eine

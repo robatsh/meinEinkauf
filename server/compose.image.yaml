@@ -1,0 +1,25 @@
+# Fertiges Image statt selbst bauen. Ohne geklontes Repo nutzbar:
+#   curl -fsSLO https://raw.githubusercontent.com/robatsh/meinEinkauf/main/server/compose.image.yaml
+#   mkdir -p backups && sudo chown 10001:10001 backups
+#   docker compose -f compose.image.yaml up -d
+# Update: docker compose -f compose.image.yaml pull && docker compose -f compose.image.yaml up -d
+services:
+  einkauf:
+    # :latest ist die neueste Version, z. B. :1.0 bleibt bei 1.0.x.
+    image: ghcr.io/robatsh/meineinkauf:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18080:8080"
+    environment:
+      EINKAUF_ORIGIN: "${EINKAUF_ORIGIN:-}"
+      EINKAUF_DEV_ALLOW_LAN_HTTP: "${EINKAUF_DEV_ALLOW_LAN_HTTP:-0}"
+      EINKAUF_REGISTRATION: "${EINKAUF_REGISTRATION:-open}"
+      EINKAUF_TRUST_PROXY: "${EINKAUF_TRUST_PROXY:-auto}"
+    volumes:
+      - einkauf-data:/data
+      # Sicherungen auf dem Host; der Ordner muss dem Container-Benutzer
+      # 10001 gehören (siehe oben).
+      - ${EINKAUF_BACKUP_HOST_DIR:-./backups}:/data/backups
+
+volumes:
+  einkauf-data:

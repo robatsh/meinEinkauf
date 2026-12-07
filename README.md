@@ -14,6 +14,12 @@
   <a href="LICENSE">MIT License</a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/robatsh/meinEinkauf/actions/workflows/tests.yml"><img src="https://github.com/robatsh/meinEinkauf/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/robatsh/meinEinkauf/releases/latest"><img src="https://img.shields.io/github/v/release/robatsh/meinEinkauf" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT"></a>
+</p>
+
 ---
 
 > **Note:** The app and its documentation are currently available in **German only**.
@@ -52,8 +58,10 @@ collect data. meinEinkauf works the other way round:
 **Just the app:** download the APK from [Releases](https://github.com/robatsh/meinEinkauf/releases) and start
 with local lists. No server needed.
 
-**Shared lists:** run your own server with Docker Compose – step-by-step guide in
-the [server documentation](server/README.md#server-einrichten-schritt-für-schritt).
+**Shared lists:** run your own server with Docker Compose. A ready-made image
+is published as `ghcr.io/robatsh/meineinkauf` – see the
+[quick start](server/README.md#schnellstart-mit-fertigem-image) or the
+[step-by-step guide](server/README.md#server-einrichten-schritt-für-schritt).
 The server also serves the web version at `/app/`.
 
 ## Documentation

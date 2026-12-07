@@ -14,6 +14,12 @@
   <a href="LICENSE">MIT-Lizenz</a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/robatsh/meinEinkauf/actions/workflows/tests.yml"><img src="https://github.com/robatsh/meinEinkauf/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/robatsh/meinEinkauf/releases/latest"><img src="https://img.shields.io/github/v/release/robatsh/meinEinkauf" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT"></a>
+</p>
+
 ---
 
 ## Warum meinEinkauf?
@@ -51,9 +57,10 @@ zeigen Werbung oder sammeln Daten. meinEinkauf macht es andersherum:
 **Nur die App:** APK unter [Releases](https://github.com/robatsh/meinEinkauf/releases) herunterladen und
 mit lokalen Listen starten. Kein Server nötig.
 
-**Gemeinsame Listen:** eigenen Server mit Docker Compose betreiben –
-Schritt-für-Schritt-Anleitung in der
-[Server-Dokumentation](server/README.md#server-einrichten-schritt-für-schritt).
+**Gemeinsame Listen:** eigenen Server mit Docker Compose betreiben. Ein
+fertiges Image gibt es als `ghcr.io/robatsh/meineinkauf` – siehe
+[Schnellstart](server/README.md#schnellstart-mit-fertigem-image) oder die
+[Schritt-für-Schritt-Anleitung](server/README.md#server-einrichten-schritt-für-schritt).
 Der Server liefert auch die Webversion unter `/app/` aus.
 
 ## Dokumentation
