@@ -80,6 +80,34 @@ void main() {
     expect(devices.map((d) => (d as Map)['name']), ['Browser', 'Browser']);
   });
 
+  test('Unvollständige Anmeldung ändert keinen Kontoschlüssel', () async {
+    final token = await registerWithProof();
+    final id = await accountId(s, token);
+    accounts.enableEmailTwoFactor(id);
+    final other = await DeviceKeyPair.generate();
+    final input = {
+      ...proof(secret),
+      AccountProtocol.fieldAccountKey: other.publicKey,
+    };
+    expect((await login(input)).statusCode, 401);
+    expect((await login({...input, 'otp': 'falsch'})).statusCode, 401);
+    expect(
+      accounts.recoveryKey(id, accountKeyKind)?['public_key'],
+      secret.keyPair.publicKey,
+    );
+    expect(
+      await accounts.verifySecret(
+        id,
+        Secret.auth(secret.auth, accountKey: other.publicKey),
+      ),
+      SecretCheck.ok,
+    );
+    expect(
+      accounts.recoveryKey(id, accountKeyKind)?['public_key'],
+      secret.keyPair.publicKey,
+    );
+  });
+
   test('Älteres Konto: einmal mit Passwort, danach mit Nachweis', () async {
     // Wie vor der Umstellung: Hash des Passworts selbst, kein Kontoschlüssel.
     await accounts.register(email, const Secret.password(password));

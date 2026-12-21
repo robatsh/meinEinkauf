@@ -2,6 +2,7 @@
 import 'package:mein_einkauf_server/accounts.dart';
 import 'package:mein_einkauf_server/firewall.dart';
 import 'package:mein_einkauf_server/mail.dart';
+import 'package:mein_einkauf_server/limits.dart';
 import 'package:mein_einkauf_server/server.dart';
 import 'package:mein_einkauf_shared/mein_einkauf_shared.dart';
 import 'package:shelf/shelf.dart';
@@ -48,6 +49,194 @@ void main() {
     body: {'email': email, 'password': password, 'device': 'Test'},
     headers: {'x-forwarded-for': ip},
   );
+
+  test(
+    'Begrenzte Warteschlange und begrenzte Anzahl aktiver Schlüssel',
+    () async {
+      final work = Semaphore(1, const Duration(seconds: 1), maxQueued: 1);
+      expect(await work.acquire(), isTrue);
+      final waiting = work.acquire();
+      expect(await work.acquire(), isFalse);
+      work.release();
+      expect(await waiting, isTrue);
+      work.release();
+      final limiter = RateLimiter(2, maxKeys: 1);
+      expect(limiter.allow('A'), isTrue);
+      expect(limiter.allow('B'), isFalse);
+      expect(limiter.allow('A'), isTrue);
+      expect(limiter.allow('A'), isFalse);
+    },
+  );
+
+  test(
+    'Proxy-Adressen werden normalisiert, ungültige Werte ignoriert',
+    () async {
+      final limited = EinkaufServer(
+        accounts,
+        const [],
+        registrationOpen: true,
+        trustProxy: ProxyTrust.always,
+        authAttemptsPerMinute: 1,
+      );
+      Future<int> check(String address) async => (await call(
+        limited,
+        'POST',
+        '/api/v1/password/forgot',
+        body: {'email': 'neu@example.net'},
+        headers: {'x-forwarded-for': address},
+      )).statusCode;
+      expect(await check('2001:db8::1'), 204);
+      expect(await check('192.0.2.1, 2001:0db8:0:0:0:0:0:1'), 429);
+      expect(await check('192.0.2.1'), 204);
+      expect(await check('::ffff:192.0.2.1'), 429);
+      expect(await check('kein-host'), 204);
+      expect(await check('ungueltig'), 429);
+    },
+  );
+
+  test('Adresslisten, Steuerzeichen und mehrzeilige Namen ablehnen', () async {
+    for (final email in [
+      'a,b@example.org',
+      'a@-example.org',
+      'a\u0000@example.org',
+      'a@example..org',
+    ]) {
+      expect(
+        (await call(
+          server,
+          'POST',
+          '/api/v1/register',
+          body: {'email': email, 'password': password},
+        )).statusCode,
+        400,
+      );
+      expect(
+        (await call(
+          server,
+          'POST',
+          '/api/v1/password/forgot',
+          body: {'email': email},
+        )).statusCode,
+        400,
+      );
+    }
+    final token = await deviceAccount(server, 'anna+test@example.org');
+    expect(
+      (await call(
+        server,
+        'POST',
+        '/api/v1/login',
+        body: {
+          'email': 'anna+test@example.org',
+          'password': password,
+          'device': 'A\nB',
+        },
+      )).statusCode,
+      400,
+    );
+    expect(
+      (await call(
+        server,
+        'POST',
+        '/api/v1/households',
+        token: token,
+        body: {'name': 'Haus\u202e1'},
+      )).statusCode,
+      400,
+    );
+  });
+
+  test(
+    'Erstellung pro Konto begrenzt, normale Lesezugriffe bleiben möglich',
+    () async {
+      final token = await deviceAccount(server, 'anna@example.org');
+      final id = await createHousehold(server, token);
+      for (var i = 1; i < 30; i++) {
+        expect((await invite(server, id, token))['token'], isNotNull);
+      }
+      final limited = await call(
+        server,
+        'POST',
+        '/api/v1/devices/current/session',
+        token: token,
+      );
+      expect(limited.statusCode, 429);
+      expect(limited.headers['retry-after'], '60');
+      expect(
+        (await call(server, 'GET', '/api/v1/me', token: token)).statusCode,
+        200,
+      );
+    },
+  );
+
+  test(
+    'Long-Polling begrenzt offene Anfragen und gibt Plätze wieder frei',
+    () async {
+      final token = await deviceAccount(server, 'longpoll@example.org');
+      final id = await createHousehold(server, token);
+      Future<Response> wait() => call(
+        server,
+        'GET',
+        '/api/v1/households/$id/wait?since=0',
+        token: token,
+      );
+      final waiting = List.generate(32, (_) => wait());
+      await Future<void>.delayed(Duration.zero);
+      expect((await wait()).statusCode, 429);
+      await sync(server, id, token, {
+        'since': 0,
+        'changes': [
+          change('a', hlc(DateTime.now().millisecondsSinceEpoch), 'data'),
+        ],
+      });
+      expect(
+        (await Future.wait(waiting)).map((r) => r.statusCode),
+        everyElement(200),
+      );
+      expect((await wait()).statusCode, 200);
+    },
+  );
+
+  test(
+    'Registrierung mit Code wird pro Anfrage genau einmal gezählt',
+    () async {
+      accounts
+        ..setSetting('registration', 'restricted')
+        ..setSetting('registration_code', 'sicherer-code');
+      final limited = EinkaufServer(
+        accounts,
+        const [],
+        registrationOpen: true,
+        authAttemptsPerMinute: 1,
+      );
+      Future<int> register() async => (await call(
+        limited,
+        'POST',
+        '/api/v1/register',
+        body: {
+          'email': 'neu@example.org',
+          'password': password,
+          'code': 'sicherer-code',
+        },
+      )).statusCode;
+      expect(await register(), 201);
+      expect(await register(), 429);
+    },
+  );
+
+  test('Anmeldesperre gilt auch in der Warteschlange', () async {
+    accounts.setSetting('lock_attempts', '1');
+    final results = await Future.wait(
+      List.generate(
+        4,
+        (_) => login('parallel@example.org', 'falsch', '192.0.2.3'),
+      ),
+    );
+    expect(
+      results.where((r) => r.statusCode == 429).length,
+      greaterThanOrEqualTo(2),
+    );
+  });
 
   test('Sperre je Konto und Adresse, aufgehoben durch Admin', () async {
     await call(

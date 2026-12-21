@@ -147,6 +147,7 @@ class Backups {
       return 'Keine SQLite-Datenbank: ${error.message}';
     }
     try {
+      db.execute('PRAGMA trusted_schema = OFF');
       final ok = db.select('PRAGMA integrity_check').first.values.first;
       if (ok != 'ok') return 'Datei ist beschädigt: $ok';
       if (db

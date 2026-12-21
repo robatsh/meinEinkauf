@@ -107,8 +107,8 @@ ein übernommenes Postfach den Schutz aus. Haben Nutzer Handy und Codes
 verloren, schaltet der Betreiber unter `/admin/konten` den zweiten Faktor
 ab (im Sicherheitsprotokoll, mit Hinweis-Mail).
 
-**Anmeldung und Kontoschlüssel (wie bei Bitwarden):** Das Passwort
-verlässt die App nicht. Sie leitet aus E-Mail und Passwort mit Argon2id
+**Anmeldung und Kontoschlüssel**
+Die App leitet aus E-Mail und Passwort mit Argon2id
 (19 MiB, 2 Durchläufe; Salz aus der E-Mail-Adresse) und HKDF zwei Dinge
 ab (`AccountSecret` in `shared/`): den Anmeldenachweis `auth`, von dem der
 Server nur einen weiteren Argon2id-Hash speichert, und das Schlüsselpaar
@@ -119,7 +119,11 @@ Geräte legen dafür von selbst je Haushalt den Schlüsselbund ab. Ein neues
 Gerät oder die Webversion meldet sich an, leitet den Schlüssel ab und hat
 sofort alle Haushalte. Passwort ändern und „Passwort vergessen“ ersetzen
 den Kontoschlüssel; die Geräte legen dann neu ab. Ältere Konten
-(`accounts.kdf = 0`) stellt die nächste Anmeldung mit dem Passwort um.
+(`accounts.kdf = 0`) stellt die nächste vollständige Anmeldung mit dem
+Passwort um. Die App fragt nur nach HTTP 409 mit `password_upgrade` bei
+der Anmeldung um Zustimmung und überträgt das Passwort dann ausschließlich
+per HTTPS. Sehr alte Server ohne Unterstützung für `auth` müssen vor
+der Nutzung der neuen App aktualisiert werden.
 Die eigenen Webseiten des Servers (`/login`, `/konto`) nehmen das
 Passwort selbst entgegen und leiten auf dem Server ab. Grenze wie bei
 jeder Web-App: Die Webversion kommt vom Server selbst; am sichersten ist
@@ -131,6 +135,25 @@ sich die aktuelle Änderungsnummer als `purge_seq`. Geräte, deren `since`
 zwischen 0 und `purge_seq` liegt, erhalten 409 `resync_required` und
 synchronisieren ab `since = 0` neu. Ohne `more` ist `cursor` die aktuelle
 Änderungsnummer des Haushalts.
+
+## Anfragelimits
+
+Die Limits gelten pro Serverprozess. Bei Überschreitung antwortet der
+Server mit HTTP 429. Die Minutenlimits nutzen gleitende Zeitfenster.
+
+| Vorgang | Grenze |
+| --- | --- |
+| Passwortprüfung, Registrierung und Kontowiederherstellung | Standardmäßig zusammen 20 pro Minute und Client-IP (`EINKAUF_AUTH_PER_MINUTE`) |
+| Passwortberechnungen | Zwei gleichzeitig, höchstens 32 wartende Anfragen für maximal zehn Sekunden |
+| Einrichtung der Authenticator-App bestätigen | Fünf Versuche pro Minute und Konto, nur in der ursprünglichen Sitzung innerhalb von zehn Minuten |
+| Haushalte, Einladungen, API-Keys und zusätzliche Gerätesitzungen anlegen | Zusammen 30 pro Minute und Konto |
+| Long-Polling | Bis zu 32 gleichzeitig wartende Anfragen pro Konto |
+| Externe API | 120 Anfragen pro Minute und Key, bei ungültigen Keys 60 pro Minute und IP |
+
+Der Server liest den Anfragekörper innerhalb von zehn Sekunden, bei
+Endpunkten mit mehr als 8 KiB erlaubter Größe innerhalb von 60 Sekunden.
+Die App folgt keinen HTTP-Weiterleitungen. Die Serveradresse muss daher
+direkt auf die API zeigen.
 
 ## API für externe Apps
 

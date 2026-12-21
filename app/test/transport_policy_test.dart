@@ -9,6 +9,26 @@ void main() {
     TransportPolicy.vpnHosts.value = const {};
   });
 
+  test('Keine mehrdeutigen Serveradressen oder ungültigen lokalen IPs', () {
+    for (final address in [
+      'https://name@host.example',
+      'https://host.example?x=y',
+      'https://host.example#token',
+      'https://host.example:65536',
+      r'https://host.example\path',
+    ]) {
+      expect(parseServerAddress(address), isNull, reason: address);
+    }
+    TransportPolicy.lanHttp.value = true;
+    for (final host in ['127.1.2.999', '127.01.2.3', '010.1.2.3']) {
+      expect(
+        TransportPolicy.check(Uri.parse('http://$host')),
+        isNotNull,
+        reason: host,
+      );
+    }
+  });
+
   test('HTTPS und lokale Entwicklung sind immer erlaubt', () {
     for (final address in [
       'https://einkauf.example.net',

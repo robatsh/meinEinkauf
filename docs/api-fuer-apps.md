@@ -69,6 +69,7 @@ den Status sparsam ab: höchstens alle paar Minuten, und nur solange er
 | 403 | `paused` | Der Verwalter hat den Key pausiert; später erneut versuchen |
 | 404 | – | Artikel unbekannt oder nach 90 Tagen gelöscht |
 | 409 | `no_device` | Im Haushalt ist noch kein Gerät eingerichtet; der Nutzer soll die App einmal öffnen |
+| 429 | – | Minutenlimit erreicht. Nach `Retry-After` erneut versuchen. Es gelten 120 Anfragen pro Key und Minute oder 60 ungültige Anfragen pro IP und Minute |
 | 429 | `daily_limit` | Tageslimit erreicht (Tag in UTC); morgen erneut versuchen |
 | 5xx / Netzwerk | – | Mit Pause und gleichem Idempotenzschlüssel wiederholen |
 

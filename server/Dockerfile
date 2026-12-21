@@ -4,9 +4,9 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl git unzip xz-utils \
     && rm -rf /var/lib/apt/lists/*
 RUN curl --fail --silent --show-error --location \
-      https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.1-stable.tar.xz \
+      https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.4-stable.tar.xz \
       -o /tmp/flutter.tar.xz \
-    && echo '4ad17fc8462fbcef2ba19ff4a78c0a16b7147fde1add8578e267ea62cdb92678  /tmp/flutter.tar.xz' | sha256sum -c - \
+    && echo '42e2c5ae1fb14b1653570b17d5f7b30d11cc3fb412d03e695ef8150bb8abf468  /tmp/flutter.tar.xz' | sha256sum -c - \
     && tar -xJf /tmp/flutter.tar.xz -C /opt --no-same-owner \
     && rm /tmp/flutter.tar.xz
 ENV PATH="/opt/flutter/bin:${PATH}" CI=true PUB_CACHE=/var/cache/pub
@@ -19,7 +19,7 @@ RUN flutter pub get --enforce-lockfile
 COPY app/ ./
 RUN flutter build web --release --no-pub --base-href /app/ --no-web-resources-cdn
 
-FROM dart:3.14.2-sdk AS build
+FROM dart:3.14.4-sdk AS build
 WORKDIR /src
 COPY shared/pubspec.yaml shared/
 COPY server/pubspec.yaml server/pubspec.lock server/

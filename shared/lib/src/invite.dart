@@ -36,19 +36,35 @@ class InviteLink {
   /// verlässt das Gerät nie.
   static const appScheme = 'meineinkauf';
 
+  /// Zulässige Basisadresse für manuelle Eingaben, Links und gespeicherte Server.
+  static bool isServerAddress(Uri uri) =>
+      uri.hasAuthority &&
+      uri.host.isNotEmpty &&
+      (uri.scheme == 'https' || uri.scheme == 'http') &&
+      uri.userInfo.isEmpty &&
+      !uri.hasQuery &&
+      !uri.hasFragment &&
+      !uri.host.contains('%') &&
+      uri.port > 0 &&
+      uri.port <= 65535;
+
   static InviteLink parse(String text) {
+    if (text.length > 4096 || text.contains(r'\'))
+      throw const FormatException('Ungültiger Einladungslink');
     final uri = Uri.tryParse(text.trim());
     if (uri != null && uri.scheme == appScheme) return _parseApp(uri);
     if (uri == null ||
-        !uri.hasAuthority ||
-        !['http', 'https'].contains(uri.scheme) ||
+        !isServerAddress(uri.removeFragment()) ||
         !uri.path.endsWith('/join')) {
       throw const FormatException('Kein Einladungslink');
     }
     final params = Uri.splitQueryString(uri.fragment);
     final token = params['t'];
     final key = params['k'];
-    if (token == null || key == null || !_token.hasMatch(token)) {
+    if (token == null ||
+        key == null ||
+        !_token.hasMatch(token) ||
+        !RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(key)) {
       throw const FormatException('Einladungslink unvollständig');
     }
     final base = uri.path.substring(0, uri.path.length - '/join'.length);
@@ -65,18 +81,24 @@ class InviteLink {
   }
 
   static InviteLink _parseApp(Uri uri) {
-    if (uri.host != 'join') throw const FormatException('Kein Einladungslink');
+    if (uri.host != 'join' ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasPort ||
+        uri.hasFragment ||
+        uri.path.isNotEmpty)
+      throw const FormatException('Kein Einladungslink');
     final params = uri.queryParameters;
     final server = Uri.tryParse(params['s'] ?? '');
     if (server == null ||
-        !server.hasAuthority ||
-        !['http', 'https'].contains(server.scheme) ||
-        server.hasQuery ||
-        server.hasFragment) {
+        !isServerAddress(server) ||
+        params['s']!.contains(r'\')) {
       throw const FormatException('Einladungslink unvollständig');
     }
     final base = server.toString().replaceAll(RegExp(r'/+$'), '');
-    return parse('$base/join#t=${params['t'] ?? ''}&k=${params['k'] ?? ''}');
+    final fields = Uri(
+      queryParameters: {'t': params['t'] ?? '', 'k': params['k'] ?? ''},
+    );
+    return parse('$base/join#' + fields.query);
   }
 
   /// Dieselbe Einladung als Adresse für die App ([appScheme]).

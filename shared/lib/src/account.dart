@@ -1,6 +1,38 @@
 /// Konto-Vertrag zwischen App und Server: Registrierung, E-Mail-Bestätigung
 /// und Passwort-Reset.
 abstract final class AccountProtocol {
+  /// Einzelne Postfachadresse ohne Anzeigenamen oder Adressliste.
+  static final _mailbox = RegExp(
+    r'^[^\s@\x00-\x1f\x7f-\x9f<>,:;"\\()\[\]]+@[a-zA-Z0-9\u0080-\uFFFF-]+'
+    r'(?:\.[a-zA-Z0-9\u0080-\uFFFF-]+)+$',
+  );
+  static final _control = RegExp(
+    r'[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]',
+  );
+
+  static bool isSingleLine(String value) => !_control.hasMatch(value);
+
+  static bool isEmail(String value) {
+    if (value.length > 254 ||
+        !isSingleLine(value) ||
+        !_mailbox.hasMatch(value) ||
+        value.contains(RegExp(r'\s')))
+      return false;
+    final parts = value.split('@');
+    final local = parts.first;
+    return !local.startsWith('.') &&
+        !local.endsWith('.') &&
+        !local.contains('..') &&
+        parts.last
+            .split('.')
+            .every(
+              (label) =>
+                  label.length <= 63 &&
+                  !label.startsWith('-') &&
+                  !label.endsWith('-'),
+            );
+  }
+
   /// Registrierungsmodi in `GET /api/v1/server-info`.
   static const registrationOpen = 'open';
   static const registrationRestricted = 'restricted';

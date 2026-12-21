@@ -113,6 +113,31 @@ void main() {
   });
 
   group('InviteLink', () {
+    test(
+      'Einladungen mit mehrdeutigem Server oder eingebetteten Feldern ablehnen',
+      () {
+        final token = 'A' * 43;
+        final key = HouseholdKey.generate().encoded;
+        for (final base in [
+          'https://name@example.net',
+          'https://:443',
+          'https://example.net:99999',
+        ]) {
+          expect(InviteLink.tryParse('$base/join#t=$token&k=$key'), isNull);
+        }
+        final app = Uri(
+          scheme: 'meineinkauf',
+          host: 'join',
+          queryParameters: {
+            's': 'https://example.net',
+            't': 'x&t=$token',
+            'k': key,
+          },
+        );
+        expect(InviteLink.tryParse('$app'), isNull);
+      },
+    );
+
     test('Rundreise und Schlüssel nur im Fragment', () {
       final link = InviteLink(
         server: Uri.parse('https://einkauf.example.net'),

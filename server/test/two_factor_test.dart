@@ -71,6 +71,32 @@ void main() {
     return (secret: secret, backup: backup);
   }
 
+  test('Einrichtung ist an Sitzung und Ablauf gebunden und begrenzt', () async {
+    final started = await json(
+      await post('account/two-factor/totp', {'password': password}),
+    );
+    final otp = TwoFactor.codeAt(started['secret'] as String, DateTime.now());
+    final other = (await json(await login()))['token'] as String;
+    const path = 'account/two-factor/confirm';
+    expect(
+      (await call(
+        s,
+        'POST',
+        '/api/v1/$path',
+        token: other,
+        body: {'otp': otp},
+      )).statusCode,
+      400,
+    );
+    accounts.db.execute('UPDATE accounts SET totp_pending_until = 0');
+    expect((await post(path, {'otp': otp})).statusCode, 400);
+    for (var i = 0; i < 3; i++) {
+      expect((await post(path, {'otp': 'falsch'})).statusCode, 400);
+    }
+    expect((await post(path, {'otp': otp})).statusCode, 429);
+    expect(accounts.twoFactor(await accountId(s, token)), isNull);
+  });
+
   test('Authenticator-App: ohne Code keine neue Anmeldung', () async {
     // Falsches Passwort beim Einrichten.
     expect(

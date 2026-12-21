@@ -214,6 +214,7 @@ class AppDatabase extends _$AppDatabase {
       from5To6: _migrateFrom5To6,
     ),
     beforeOpen: (details) async {
+      await customStatement('PRAGMA trusted_schema = OFF');
       await customStatement('PRAGMA foreign_keys = ON');
       final cipher = _settingsCipher;
       if (cipher != null) {

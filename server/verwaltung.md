@@ -40,7 +40,9 @@ neues Thema ist ein weiterer Eintrag dort.
   `revoke-admin` nicht.
 - **Registrierung:** offen, nur mit Einladung oder Registrierungscode,
   oder geschlossen. Ein gültiger Einladungslink zu einem Haushalt erlaubt
-  die Registrierung auch ohne Code. Den Registrierungscode (mindestens
+  genau eine Registrierung ohne Code. Bei eingeschränkter Registrierung
+  reserviert der Server den Beitritt dann für dieses Konto, auch während
+  der E-Mail-Bestätigung. Den Registrierungscode (mindestens
   8 Zeichen) legt der Admin fest; ändern macht den alten ungültig. Dazu
   „E-Mail-Adresse bestätigen lassen“ (6-stelliger Code, vor der ersten
   Anmeldung) und „Bei neuen Konten benachrichtigen“ (Mail an alle Admins).
@@ -55,7 +57,8 @@ neues Thema ist ein weiterer Eintrag dort.
 - **Passwort vergessen:** Die E-Mail enthält einen 6-stelligen Code (in App
   oder Webversion eingeben) und einen Link `/app/#reset=…`. Beides gilt
   30 Minuten und einmal; nach 5 falschen Codes ist er verbraucht. Neue
-  Codes frühestens nach einer Minute. Ein Reset meldet alle Geräte ab. Ob
+  Codes frühestens nach einer Minute. Passwortwechsel und Kontosperren
+  entwerten vorhandene Links und E-Mail-Codes. Ein Reset meldet alle Geräte ab. Ob
   es ein Konto gibt, verrät die Antwort nicht. Der Link nutzt nur die
   Adresse der App (siehe unten), nie den Host der Anfrage.
 - **Adresse der App:** Öffentliche Adresse des Servers, z. B.

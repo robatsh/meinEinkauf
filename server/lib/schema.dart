@@ -249,6 +249,15 @@ const migrations = <String>[
     sent_at INTEGER NOT NULL
   );
   ''',
+  // Version 13: Registrierung und Beitritt gehören zusammen. Eine
+  // begonnene Authenticator-Einrichtung gilt nur in derselben Sitzung.
+  '''
+  ALTER TABLE invitations ADD COLUMN registered_by TEXT
+    REFERENCES accounts(id) ON DELETE CASCADE;
+  ALTER TABLE accounts ADD COLUMN totp_pending_session TEXT;
+  ALTER TABLE accounts ADD COLUMN totp_pending_until INTEGER;
+  UPDATE accounts SET totp_pending = NULL;
+  ''',
 ];
 
 /// Aktuelle Schemaversion.

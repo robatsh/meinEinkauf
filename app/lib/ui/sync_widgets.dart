@@ -482,6 +482,51 @@ class _QrPainter extends CustomPainter {
   bool shouldRepaint(_QrPainter old) => old.image != image;
 }
 
+/// Nur eine ausdrücklich bestätigte Umstellung darf das Passwort übertragen.
+/// Die Zustimmung gilt für diese Anmeldung einschließlich zweitem Faktor.
+Future<void> _loginWithSecondFactor(
+  BuildContext context,
+  ServerApi api,
+  String email,
+  String password,
+  AccountSecret secret,
+) async {
+  var migrate = false;
+  await _withSecondFactor(context, (otp) async {
+    Future<String> login() => api.login(
+      email,
+      password,
+      deviceName(),
+      secret: secret,
+      otp: otp,
+      migrateLegacyAccount: migrate,
+    );
+    try {
+      return await login();
+    } on ApiException catch (error) {
+      if (migrate ||
+          error.status != 409 ||
+          error.code != AccountProtocol.codePasswordUpgrade ||
+          !context.mounted) {
+        rethrow;
+      }
+      if (api.server.scheme != 'https') {
+        throw const ApiException(426, 'Die Kontoumstellung erfordert HTTPS.');
+      }
+      migrate = await showConfirmDialog(
+        context,
+        title: 'Altes Konto umstellen?',
+        message:
+            'Der Server ${api.server.origin} fordert für die Umstellung dein Passwort selbst an. '
+            'Bestätige nur, wenn du dort ein älteres Konto hast und dem Betreiber vertraust.',
+        confirmLabel: 'Passwort senden',
+      );
+      if (!migrate || !context.mounted) rethrow;
+      return login();
+    }
+  });
+}
+
 /// Führt eine Anmeldung aus und fragt, wenn der Server es verlangt, nach
 /// dem zweiten Faktor (Authenticator-App, E-Mail oder
 /// Wiederherstellungscode). Abbrechen meldet den Fehler des Servers.

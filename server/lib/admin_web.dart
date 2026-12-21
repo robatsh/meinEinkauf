@@ -885,7 +885,7 @@ extension _AdminWeb on EinkaufServer {
     } else if (portText.isNotEmpty &&
         (port == null || port < 1 || port > 65535)) {
       problem = 'Der Port ist eine Zahl von 1 bis 65535.';
-    } else if (host.isNotEmpty && !EinkaufServer._emailPattern.hasMatch(from)) {
+    } else if (host.isNotEmpty && !AccountProtocol.isEmail(from)) {
       problem = 'Bitte eine gültige Absender-Adresse angeben.';
     }
     if (problem != null) {

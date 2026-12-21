@@ -72,7 +72,7 @@ class _PasswordResetPageState extends State<_PasswordResetPage> {
 
   Future<void> _send() => _run(() async {
     final email = _email.text.trim();
-    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
+    if (!AccountProtocol.isEmail(email)) {
       setState(() => _error = 'Bitte eine gültige E-Mail-Adresse eingeben.');
       return;
     }
@@ -90,6 +90,8 @@ class _PasswordResetPageState extends State<_PasswordResetPage> {
       problem = 'Der Code hat ${AccountProtocol.codeLength} Ziffern.';
     } else if (password.runes.length < 12) {
       problem = 'Das neue Passwort braucht mindestens 12 Zeichen.';
+    } else if (password.length > 128) {
+      problem = 'Das neue Passwort darf höchstens 128 Zeichen lang sein.';
     } else if (password != _repeat.text) {
       problem = 'Die beiden Passwörter sind nicht gleich.';
     } else {

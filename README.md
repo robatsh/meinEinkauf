@@ -36,8 +36,9 @@ collect data. meinEinkauf works the other way round:
 - **The server can't read your lists.** Lists and items are encrypted on the
   device (AES-256-GCM). The server only stores ciphertext.
 - **Log in and everything is there.** Like a password manager: sign in on a new
-  phone or in the browser and all your households appear – your password never
-  leaves the app.
+  phone or in the browser and all your households appear. The app sends a
+  derived proof. Only when migrating a legacy account does it ask for permission
+  to send your password over HTTPS.
 - **No Google, no tracking, no ads.** No Play Services, no push services, no
   analytics. The QR scanner is built on zxing-cpp.
 

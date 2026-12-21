@@ -175,6 +175,67 @@ void main() {
     );
   });
 
+  test(
+    'Eingeschränkte Registrierung reserviert die Einladung atomar',
+    () async {
+      final s = _Setup();
+      final owner = await deviceAccount(s.server, 'owner@example.net');
+      final id = await createHousehold(s.server, owner);
+      final ticket = (await invite(s.server, id, owner))['token'] as String;
+      s.accounts.setSetting('registration', 'restricted');
+      final results = await Future.wait([
+        s.register('a@example.net', invite: ticket),
+        s.register('b@example.net', invite: ticket),
+      ]);
+      expect(results.map((r) => r.statusCode), unorderedEquals([201, 403]));
+      expect(s.db.select('SELECT * FROM accounts'), hasLength(2));
+      expect(
+        (await s.register('c@example.net', invite: ticket)).statusCode,
+        403,
+      );
+      final email = results.first.statusCode == 201
+          ? 'a@example.net'
+          : 'b@example.net';
+      final guest = await _token(await s.login(email));
+      Future<int> accept(String token) async => (await call(
+        s.server,
+        'POST',
+        '/api/v1/invitations/accept',
+        token: token,
+        body: {'token': ticket},
+      )).statusCode;
+      expect(await accept(owner), 404);
+      expect(await accept(guest), 200);
+      expect(await accept(guest), 200);
+    },
+  );
+
+  test(
+    'Passwortwechsel und Sperre machen vorhandene Reset-Links ungültig',
+    () async {
+      final s = _Setup();
+      const email = 'konto@example.net';
+      final token = await deviceAccount(s.server, email);
+      final id = await accountId(s.server, token);
+      final first = s.accounts.issueCode(id, CodePurpose.reset)!;
+      expect(
+        (await call(
+          s.server,
+          'POST',
+          '/api/v1/account/password',
+          token: token,
+          body: {'current': password, 'new': 'anderes-passwort'},
+        )).statusCode,
+        204,
+      );
+      expect(s.accounts.resetEmail(first.token!), isNull);
+      final next = s.accounts.issueCode(id, CodePurpose.reset)!;
+      s.accounts.setDisabled(id, true);
+      s.accounts.setDisabled(id, false);
+      expect(s.accounts.resetEmail(next.token!), isNull);
+    },
+  );
+
   test('E-Mail bestätigen, bevor man sich anmeldet', () async {
     final s = _Setup()..enableMail();
     s.accounts.setSetting('verify_email', '1');
@@ -196,7 +257,15 @@ void main() {
     expect(wrong.statusCode, 400);
     expect((await json(wrong))['code'], AccountProtocol.codeInvalidCode);
     // Gleich nochmal schicken geht erst nach einer Minute.
-    expect((await s.post('email/resend', {'email': email})).statusCode, 429);
+    final sent = s.outbox.mails.length;
+    expect((await s.post('email/resend', {'email': email})).statusCode, 204);
+    expect(
+      (await s.post('email/resend', {
+        'email': 'unbekannt@example.net',
+      })).statusCode,
+      204,
+    );
+    expect(s.outbox.mails, hasLength(sent));
     expect(
       (await s.post('email/verify', {'email': email, 'code': code})).statusCode,
       204,

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ValueNotifier, kIsWeb;
 import 'package:http/http.dart' as http;
@@ -177,14 +178,20 @@ abstract final class TransportPolicy {
       host == '10.0.2.2' ||
       host == '::1' ||
       host == '[::1]' ||
-      RegExp(r'^127\.\d+\.\d+\.\d+$').hasMatch(host);
+      (host.startsWith('127.') && _ipv4(host) != null);
 
-  static bool isPrivateIpv4(String host) {
+  static List<int>? _ipv4(String host) {
     final match = RegExp(r'^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$')
         .firstMatch(host);
-    if (match == null) return false;
+    if (match == null) return null;
     final o = [for (var i = 1; i <= 4; i++) int.parse(match[i]!)];
-    if (o.any((v) => v > 255)) return false;
+    if (o.any((v) => v > 255) || o.join('.') != host) return null;
+    return o;
+  }
+
+  static bool isPrivateIpv4(String host) {
+    final o = _ipv4(host);
+    if (o == null) return false;
     return o[0] == 10 ||
         (o[0] == 172 && o[1] >= 16 && o[1] <= 31) ||
         (o[0] == 192 && o[1] == 168);
@@ -197,6 +204,7 @@ abstract final class TransportPolicy {
 
   /// `null`, wenn [server] erlaubt ist; sonst eine Erklärung.
   static String? check(Uri server) {
+    if (!InviteLink.isServerAddress(server)) return 'Ungültige Serveradresse.';
     if (server.scheme == 'https' || isLocal(server.host)) return null;
     final page = pageOrigin;
     if (page != null && page.hasAuthority && server.origin == page.origin) {
@@ -229,10 +237,7 @@ Uri? parseServerAddress(String text) {
     input = '${plain ? 'http' : 'https'}://$input';
   }
   final uri = Uri.tryParse(input);
-  if (uri == null ||
-      !uri.hasAuthority ||
-      uri.host.isEmpty ||
-      !['http', 'https'].contains(uri.scheme)) {
+  if (uri == null || !InviteLink.isServerAddress(uri) || input.contains(r'\')) {
     return null;
   }
   return Uri(
@@ -294,6 +299,22 @@ class ServerApi {
     queryParameters: query,
   );
 
+  // Auch ohne Content-Length und bei komprimierten Antworten die
+  // tatsächlich empfangenen Bytes begrenzen, bevor JSON dekodiert wird.
+  static Future<http.Response> _readResponse(
+    http.StreamedResponse response,
+    int maxBytes,
+  ) async {
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in response.stream) {
+      if (bytes.length + chunk.length > maxBytes) {
+        throw const ApiException(413, 'Die Serverantwort ist zu groß.');
+      }
+      bytes.add(chunk);
+    }
+    return http.Response.bytes(bytes.takeBytes(), response.statusCode);
+  }
+
   Future<Map<String, Object?>> _send(
     String method,
     String path, {
@@ -309,7 +330,9 @@ class ServerApi {
     if (blocked != null) {
       throw ApiException(426, blocked, code: TransportPolicy.blockedCode);
     }
-    final request = http.Request(method, _uri(path, query));
+    // Weiterleitungen würden die Prüfung des Zielservers umgehen.
+    final request = http.Request(method, _uri(path, query))
+      ..followRedirects = false;
     if (token != null) request.headers['authorization'] = 'Bearer $token';
     if (body != null) {
       request.headers['content-type'] = 'application/json';
@@ -319,8 +342,9 @@ class ServerApi {
     final client = _client;
     final limit = timeout * timeoutFactor;
     try {
-      response = await http.Response.fromStream(
+      response = await _readResponse(
         await client.send(request).timeout(limit),
+        path == 'account/export' ? 32 * 1024 * 1024 : 8 * 1024 * 1024,
       ).timeout(limit);
     } on TimeoutException {
       if (identical(client, _client)) _resetConnections();
@@ -330,7 +354,13 @@ class ServerApi {
       throw const ApiException(0, 'Server nicht erreichbar.');
     }
     Object? json;
-    if (response.body.isNotEmpty) {
+    if (response.statusCode >= 300 && response.statusCode < 400) {
+      throw ApiException(
+        response.statusCode,
+        'Bitte die endgültige Serveradresse ohne Weiterleitung eingeben.',
+      );
+    }
+    if (response.bodyBytes.isNotEmpty) {
       try {
         json = jsonDecode(utf8.decode(response.bodyBytes));
       } on FormatException {
@@ -341,11 +371,12 @@ class ServerApi {
     if (response.statusCode >= 400) {
       throw ApiException(
         response.statusCode,
-        map['error'] as String? ??
-            (json == null
-                ? 'Unter dieser Adresse läuft kein meinEinkauf-Server.'
-                : 'Serverfehler ${response.statusCode}.'),
-        code: map['code'] as String?,
+        map['error'] is String
+            ? map['error'] as String
+            : (json == null
+                  ? 'Unter dieser Adresse läuft kein meinEinkauf-Server.'
+                  : 'Serverfehler ${response.statusCode}.'),
+        code: map['code'] is String ? map['code'] as String : null,
       );
     }
     if (response.statusCode != 204 && json is! Map) {
@@ -381,8 +412,13 @@ class ServerApi {
     );
     http.Response response;
     try {
+      final request = http.Request(
+        'GET',
+        server.replace(path: '${server.path}/health'),
+      )..followRedirects = false;
       response = await _client
-          .get(server.replace(path: '${server.path}/health'))
+          .send(request)
+          .then((response) => _readResponse(response, 8192))
           .timeout(const Duration(seconds: 8));
     } on TimeoutException {
       throw notFound;
@@ -422,20 +458,15 @@ class ServerApi {
     AccountSecret? secret,
   }) async {
     final proof = secret ?? await ServerApi.deriveSecret(email, password);
-    Future<Map<String, Object?>> send(Map<String, Object?> credentials) =>
-        _send(
-          'POST',
-          'register',
-          body: {
-            'email': email,
-            ...credentials,
-            if (code != null && code.isNotEmpty) 'code': code,
-            'invite': ?invite,
-          },
-        );
-    final result = await _orPassword(
-      () => send(_proof(proof)),
-      () => send({'password': password}),
+    final result = await _send(
+      'POST',
+      'register',
+      body: {
+        'email': email,
+        ..._proof(proof),
+        if (code != null && code.isNotEmpty) 'code': code,
+        'invite': ?invite,
+      },
     );
     return result['verify'] == true;
   }
@@ -448,32 +479,9 @@ class ServerApi {
     AccountProtocol.fieldAccountKey: secret.keyPair.publicKey,
   };
 
-  /// Erst mit dem Nachweis; das Passwort selbst nur, wenn der Server es
-  /// verlangt: ein älteres, noch nicht umgestelltes Konto (einmalig) oder
-  /// ein Server vor der Umstellung, der den Nachweis nicht kennt.
-  static Future<T> _orPassword<T>(
-    Future<T> Function() derived,
-    Future<T> Function() password,
-  ) async {
-    try {
-      return await derived();
-    } on ApiException catch (error) {
-      if (error.code == AccountProtocol.codePasswordUpgrade ||
-          (error.status == 400 && error.code == null)) {
-        return password();
-      }
-      rethrow;
-    }
-  }
-
   static Uri? _publicUrl(Object? value) {
-    if (value is! String) return null;
-    final uri = Uri.tryParse(value);
-    if (uri == null ||
-        !uri.hasAuthority ||
-        !['http', 'https'].contains(uri.scheme)) {
-      return null;
-    }
+    final uri = value is String ? Uri.tryParse(value) : null;
+    if (uri == null || !InviteLink.isServerAddress(uri)) return null;
     return Uri.parse(uri.origin);
   }
 
@@ -522,66 +530,62 @@ class ServerApi {
     required String password,
     String? otp,
   }) async {
-    Future<void> send(Map<String, Object?> credentials, String? address) =>
-        _send(
-          'POST',
-          'password/reset',
-          body: {
-            'email': ?address,
-            'code': ?code,
-            'token': ?token,
-            AccountProtocol.fieldOtp: ?otp,
-            ...credentials,
-          },
-        );
-    String? address = email;
+    var address = email;
     if (address == null && token != null) {
-      try {
-        address =
-            (await _send(
-                  'POST',
-                  'password/reset/email',
-                  body: {'token': token},
-                ))['email']
-                as String?;
-      } on ApiException catch (error) {
-        // Server vor der Umstellung: weiter mit dem Passwort selbst.
-        if (error.status != 404) rethrow;
-      }
+      final result = await _send(
+        'POST',
+        'password/reset/email',
+        body: {'token': token},
+      );
+      if (result['email'] case final String value) address = value;
     }
-    if (address == null) return send({'password': password}, null);
+    if (address == null || !AccountProtocol.isEmail(address)) {
+      throw const ApiException(
+        400,
+        'Ungültige E-Mail-Adresse zum Zurücksetzen.',
+      );
+    }
     final proof = await ServerApi.deriveSecret(address, password);
-    await _orPassword(
-      () => send(_proof(proof), address),
-      () => send({'password': password}, email),
+    await _send(
+      'POST',
+      'password/reset',
+      body: {
+        'email': address,
+        'code': ?code,
+        'token': ?token,
+        AccountProtocol.fieldOtp: ?otp,
+        ..._proof(proof),
+      },
     );
   }
 
   /// Meldet dieses Gerät an; das Token läuft nicht ab, bis es widerrufen
   /// wird. Statt des Passworts geht nur der Nachweis an den Server
-  /// ([secret], wenn schon abgeleitet).
+  /// ([secret], wenn schon abgeleitet). Ausnahme ist die ausdrücklich
+  /// bestätigte Umstellung eines alten Kontos über HTTPS.
   Future<String> login(
     String email,
     String password,
     String device, {
     AccountSecret? secret,
     String? otp,
+    bool migrateLegacyAccount = false,
   }) async {
-    final proof = secret ?? await ServerApi.deriveSecret(email, password);
-    Future<Map<String, Object?>> send(Map<String, Object?> credentials) =>
-        _send(
-          'POST',
-          'login',
-          body: {
-            'email': email,
-            ...credentials,
-            'device': device,
-            AccountProtocol.fieldOtp: ?otp,
-          },
-        );
-    final result = await _orPassword(
-      () => send(_proof(proof)),
-      () => send({'password': password}),
+    if (migrateLegacyAccount && server.scheme != 'https') {
+      throw const ApiException(426, 'Die Kontoumstellung erfordert HTTPS.');
+    }
+    final result = await _send(
+      'POST',
+      'login',
+      body: {
+        'email': email,
+        if (migrateLegacyAccount)
+          'password': password
+        else
+          ..._proof(secret ?? await ServerApi.deriveSecret(email, password)),
+        'device': device,
+        AccountProtocol.fieldOtp: ?otp,
+      },
     );
     return token = result['token']! as String;
   }
@@ -652,7 +656,7 @@ class ServerApi {
   static List<String> _codes(Map<String, Object?> result) =>
       (result['backup_codes']! as List).cast<String>();
 
-  /// Anfrage mit Passwort-Nachweis (bei älteren Servern dem Passwort).
+  /// Anfrage mit Passwort-Nachweis.
   Future<Map<String, Object?>> _withPassword(
     String method,
     String path,
@@ -660,10 +664,7 @@ class ServerApi {
     String password,
   ) async {
     final proof = await ServerApi.deriveSecret(email, password);
-    return _orPassword(
-      () => _send(method, path, body: {AccountProtocol.fieldAuth: proof.auth}),
-      () => _send(method, path, body: {'password': password}),
-    );
+    return _send(method, path, body: {AccountProtocol.fieldAuth: proof.auth});
   }
 
   /// Weitere Sitzung dieses Geräts, etwa für einen zweiten Haushalt, ohne
@@ -681,30 +682,20 @@ class ServerApi {
       await ServerApi.deriveSecret(email, current),
       await ServerApi.deriveSecret(email, next),
     );
-    await _orPassword(
-      () => _send(
-        'POST',
-        'account/password',
-        body: {'current_auth': old.auth, ..._proof(neu, 'new_auth')},
-      ),
-      () => _send(
-        'POST',
-        'account/password',
-        body: {'current': current, 'new': next},
-      ),
+    await _send(
+      'POST',
+      'account/password',
+      body: {'current_auth': old.auth, ..._proof(neu, 'new_auth')},
     );
   }
 
   /// Konto endgültig löschen.
   Future<void> deleteAccount(String email, String password) async {
     final proof = await ServerApi.deriveSecret(email, password);
-    await _orPassword(
-      () => _send(
-        'DELETE',
-        'account',
-        body: {AccountProtocol.fieldAuth: proof.auth},
-      ),
-      () => _send('DELETE', 'account', body: {'password': password}),
+    await _send(
+      'DELETE',
+      'account',
+      body: {AccountProtocol.fieldAuth: proof.auth},
     );
   }
 

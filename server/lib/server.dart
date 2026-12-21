@@ -132,11 +132,14 @@ class EinkaufServer {
   final int syncPageSize;
 
   final RateLimiter _limiter;
+  final _confirmations = RateLimiter(5);
+  final _creations = RateLimiter(30);
+  final _externalFailures = RateLimiter(60);
+  final _externalRequests = RateLimiter(120);
   final _hashing = Semaphore(2, const Duration(seconds: 10));
-  final _waiters = <String, _Signal>{};
+  final _waiters = <String, Set<Completer<void>>>{};
+  final _waitingByAccount = <String, int>{};
   late final String? _webRootPath = webRoot?.resolveSymbolicLinksSync();
-
-  static final _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
   /// Für jede Antwort, sofern sie nichts Eigenes setzt.
   static const _securityHeaders = {
@@ -154,15 +157,15 @@ class EinkaufServer {
   Future<Response> handle(Request request) async {
     final ip = _clientIp(request);
     final guard = !accounts.flag('firewall_off');
-    if (guard && firewall.isBanned(ip)) {
-      return _error(
-        403,
-        'Diese Adresse ist vorübergehend gesperrt. Bitte später erneut '
-        'versuchen.',
-      );
-    }
-    final response = await _handle(request);
-    if (guard) {
+    final banned = guard && firewall.isBanned(ip);
+    final response = banned
+        ? _error(
+            403,
+            'Diese Adresse ist vorübergehend gesperrt. Bitte später erneut '
+            'versuchen.',
+          )
+        : await _handle(request);
+    if (guard && !banned) {
       final ban = firewall.observe(ip, request.url.path, response.statusCode);
       if (ban != null) {
         accounts.logSecurityEvent(
@@ -226,6 +229,15 @@ class EinkaufServer {
     if (account == null) return _error(401, 'Anmeldung erforderlich.');
     final me = account['id'] as String;
     final session = account['session_id'] as String;
+    if (method == 'POST' &&
+        (switch (route) {
+          ['devices', 'current', 'session'] ||
+          ['households'] ||
+          ['households', _, 'invitations' || 'api-keys'] => true,
+          _ => false,
+        }) &&
+        !_creations.allow(me))
+      return _tooMany();
     switch ((method, route)) {
       case ('POST', ['logout']):
         await accounts.logout(token!);
@@ -325,11 +337,12 @@ class EinkaufServer {
       case ('POST', ['account', 'two-factor', final action]):
         final input = await _jsonInput(request);
         if (action == 'confirm') {
+          if (!_confirmations.allow(me)) return _tooMany();
           final code = input[AccountProtocol.fieldOtp];
           final codes = code is String && code.length <= 32
               ? accounts.inSession(
                   session,
-                  () => accounts.confirmTotp(me, code.trim()),
+                  () => accounts.confirmTotp(me, session, code.trim()),
                 )
               : null;
           if (codes == null) {
@@ -365,7 +378,7 @@ class EinkaufServer {
           case 'totp':
             final secret = accounts.inSession(
               session,
-              () => accounts.startTotp(me),
+              () => accounts.startTotp(me, session),
             );
             final issuer = publicUrl?.host ?? 'meinEinkauf';
             return _json(200, {
@@ -515,7 +528,8 @@ class EinkaufServer {
       if (since == null || since < 0) {
         return _error(400, 'Parameter since fehlt oder ist ungültig.');
       }
-      final cursor = await _wait(id, since, session);
+      if ((_waitingByAccount[me] ?? 0) >= 32) return _tooMany();
+      final cursor = await _wait(id, since, session, me);
       return accounts.inSession(
         session,
         () => cursor == null || accounts.role(id, me) == null
@@ -773,29 +787,45 @@ class EinkaufServer {
 
   /// Long-Polling: antwortet sofort, wenn sich die seq von [since]
   /// unterscheidet, sonst nach einer Änderung oder [waitTimeout].
-  Future<int?> _wait(String householdId, int since, String session) async {
+  Future<int?> _wait(
+    String householdId,
+    int since,
+    String session,
+    String accountId,
+  ) async {
     final seq = accounts.householdSeq(householdId);
     if (seq == null ||
         seq != since ||
         accounts.apiInboxCount(householdId, session) > 0) {
       return seq;
     }
-    final signal = _waiters.putIfAbsent(householdId, _Signal.new);
-    signal.waiting++;
+    final waiting = _waiters.putIfAbsent(householdId, () => {});
+    final signal = Completer<void>();
+    waiting.add(signal);
+    _waitingByAccount.update(accountId, (n) => n + 1, ifAbsent: () => 1);
     try {
-      await signal.completer.future.timeout(waitTimeout);
+      await signal.future.timeout(waitTimeout);
     } on TimeoutException {
       // Keine Änderung: aktuelle seq melden.
     } finally {
-      if (--signal.waiting == 0 && identical(_waiters[householdId], signal)) {
+      if (_waitingByAccount.update(accountId, (n) => n - 1) == 0) {
+        _waitingByAccount.remove(accountId);
+      }
+      waiting.remove(signal);
+      if (waiting.isEmpty && identical(_waiters[householdId], waiting)) {
         _waiters.remove(householdId);
       }
     }
     return accounts.householdSeq(householdId);
   }
 
-  void _notify(String householdId) =>
-      _waiters.remove(householdId)?.completer.complete();
+  void _notify(String householdId) {
+    final waiting = _waiters.remove(householdId);
+    if (waiting == null) return;
+    for (final signal in waiting) {
+      signal.complete();
+    }
+  }
 
   Future<Response> _apiAuthenticate(Request request, bool register) async {
     final input = await _jsonInput(request);
@@ -803,7 +833,9 @@ class EinkaufServer {
     String? deviceName;
     if (!register && device != null) {
       deviceName = device is String ? device.trim() : '';
-      if (deviceName.isEmpty || deviceName.length > 80) {
+      if (deviceName.isEmpty ||
+          deviceName.length > 80 ||
+          !AccountProtocol.isSingleLine(deviceName)) {
         return _error(400, 'Der Gerätename muss 1 bis 80 Zeichen lang sein.');
       }
     }
@@ -846,13 +878,13 @@ class EinkaufServer {
     final address = input['email'];
     final secret = _secret(input, register: register);
     final email = address is String ? Accounts.normalizeEmail(address) : '';
-    if (register) {
-      final gate = _registrationGate(request, input);
-      if (gate != null) return gate;
-    }
-    if (email.length > 254 ||
-        !_emailPattern.hasMatch(email) ||
-        secret == null) {
+    // Auch ungültige Anmeldedaten und Registrierungsversuche zählen.
+    // Pro Anfrage nur einmal abbuchen, auch bei Einladung oder Code.
+    final ip = _clientIp(request);
+    if (!_limiter.allow(ip)) return _limitResult;
+    final gate = register ? _registrationGate(input) : null;
+    if (gate?.error case final error?) return error;
+    if (!AccountProtocol.isEmail(email) || secret == null) {
       return _fail(
         400,
         'Gib eine gültige E-Mail-Adresse und ein Passwort mit 12 bis 128 '
@@ -862,10 +894,23 @@ class EinkaufServer {
     if (register) {
       // Bestätigung nur, wenn auch Mails rausgehen können.
       final verify = accounts.flag('verify_email') && smtpSettings != null;
-      final created = await _guarded(
-        request,
-        () => accounts.register(email, secret, verified: !verify),
-      );
+      final bool? created;
+      try {
+        created = await _withHashing(
+          () => accounts.register(
+            email,
+            secret,
+            verified: !verify,
+            invitation: gate?.invitation,
+          ),
+        );
+      } on InvitationExpired {
+        return _fail(
+          403,
+          'Einladung ungültig oder abgelaufen.',
+          AccountProtocol.codeRegistrationRestricted,
+        );
+      }
       if (created == null) return _limitResult;
       if (!created) {
         return _fail(
@@ -884,39 +929,46 @@ class EinkaufServer {
       );
     }
     // Anmeldesperre vor dem teuren Passwort-Hash prüfen.
-    final ip = _clientIp(request);
     final locked = accounts.loginLockedUntil(email, ip);
     if (locked != null) return _lockedResult(locked);
     final otp = input[AccountProtocol.fieldOtp];
-    final login = await _guarded(
-      request,
-      () => accounts.login(
+    if (otp != null && (otp is! String || otp.length > 32)) {
+      return _fail(400, 'Ungültiges Codeformat.');
+    }
+    // Eine Sperre kann auch während des Wartens auf Argon2 beginnen.
+    if (!await _hashing.acquire()) return _limitResult;
+    final LoginResult login;
+    try {
+      final pendingLock = accounts.loginLockedUntil(email, ip);
+      if (pendingLock != null) return _lockedResult(pendingLock);
+      login = await accounts.login(
         email,
         secret,
         device: device,
-        otp: otp is String && otp.length <= 32 ? otp : null,
-      ),
-    );
-    switch (login?.status) {
+        otp: otp as String?,
+      );
+    } finally {
+      _hashing.release();
+    }
+    switch (login.status) {
       case LoginStatus.invalid || LoginStatus.secondFactorInvalid:
         // Auch für unbekannte Adressen: Die Antwort verrät nicht, ob es
         // das Konto gibt. Falsche Codes zählen wie falsche Passwörter.
         if (accounts.recordLoginFailure(email, ip)) _lockNotice(email);
       case LoginStatus.secondFactor:
-        final code = login!.mailCode;
+        final code = login.mailCode;
         if (code != null) _sendLoginCode(email, code);
       case LoginStatus.ok:
         accounts.clearLoginFailures(email, ip: ip);
         _newDeviceNotice(email, device ?? 'Browser');
       default:
     }
-    return switch (login?.status) {
-      null => _limitResult,
+    return switch (login.status) {
       LoginStatus.ok => (
         status: 200,
         message: '',
         code: null,
-        token: login!.token,
+        token: login.token,
         sessionId: login.sessionId,
         verify: false,
       ),
@@ -933,7 +985,7 @@ class EinkaufServer {
         'E-Mail-Adresse oder Passwort ist falsch.',
       ),
       LoginStatus.secondFactor =>
-        login!.method == TwoFactorMethod.email
+        login.method == TwoFactorMethod.email
             ? _fail(
                 401,
                 'Wir haben dir einen Code per E-Mail geschickt. Gib ihn ein, '
@@ -964,7 +1016,8 @@ class EinkaufServer {
     verify: false,
   );
 
-  static Response _tooMany() => _error(429, _limitMessage);
+  static Response _tooMany() =>
+      _error(429, _limitMessage).change(headers: {'retry-after': '60'});
 
   static _AuthResult _lockedResult(DateTime until) {
     final minutes = (until.difference(DateTime.now()).inSeconds / 60)
@@ -986,6 +1039,10 @@ class EinkaufServer {
     Future<T> Function() task,
   ) async {
     if (!_limiter.allow(_clientIp(request))) return null;
+    return _withHashing(task);
+  }
+
+  Future<T?> _withHashing<T extends Object>(Future<T> Function() task) async {
     if (!await _hashing.acquire()) return null;
     try {
       return await task();
@@ -997,12 +1054,29 @@ class EinkaufServer {
   String _clientIp(Request request) {
     if (_viaTrustedProxy(request)) {
       final forwarded = request.headers['x-forwarded-for']?.split(',').last;
-      if (forwarded != null && forwarded.trim().isNotEmpty) {
-        return forwarded.trim();
+      final value = forwarded?.trim();
+      if (value != null && value.length <= 45 && !value.contains('%')) {
+        final parsed = InternetAddress.tryParse(value);
+        if (parsed != null) return _canonicalIp(parsed);
       }
     }
     final info = request.context['shelf.io.connection_info'];
-    return info is HttpConnectionInfo ? info.remoteAddress.address : 'lokal';
+    return info is HttpConnectionInfo
+        ? _canonicalIp(info.remoteAddress)
+        : 'lokal';
+  }
+
+  // IPv4 und IPv4-mapped IPv6 sowie gleichwertige IPv6-Schreibweisen
+  // müssen für Sperren und Limits denselben Schlüssel ergeben.
+  static String _canonicalIp(InternetAddress address) {
+    final bytes = address.rawAddress;
+    if (bytes.length == 16 &&
+        bytes.take(10).every((b) => b == 0) &&
+        bytes[10] == 255 &&
+        bytes[11] == 255) {
+      return InternetAddress.fromRawAddress(bytes.sublist(12)).address;
+    }
+    return InternetAddress.fromRawAddress(bytes).address;
   }
 
   static const _upgradeMessage =
@@ -1048,7 +1122,11 @@ class EinkaufServer {
   static String? _householdName(Object? name) {
     if (name is! String) return null;
     final trimmed = name.trim();
-    return trimmed.isEmpty || trimmed.length > 120 ? null : trimmed;
+    return trimmed.isEmpty ||
+            trimmed.length > 120 ||
+            !AccountProtocol.isSingleLine(trimmed)
+        ? null
+        : trimmed;
   }
 
   static Response _lastOwner({bool leaving = true}) => _json(409, {
@@ -1099,9 +1177,18 @@ class EinkaufServer {
     if ((request.contentLength ?? 0) > limit) throw const _PayloadTooLarge();
     final bytes = BytesBuilder(copy: false);
     final timeout = Duration(seconds: limit > 8192 ? 60 : 10);
-    await for (final chunk in request.read().timeout(timeout)) {
-      if (bytes.length + chunk.length > limit) throw const _PayloadTooLarge();
-      bytes.add(chunk);
+    // Gesamtfrist statt eines bei jedem Datenpaket neu startenden Timers.
+    final clock = Stopwatch()..start();
+    final stream = StreamIterator(request.read());
+    try {
+      while (await stream.moveNext().timeout(timeout - clock.elapsed)) {
+        if (clock.elapsed >= timeout) throw TimeoutException('Anfrage');
+        final chunk = stream.current;
+        if (bytes.length + chunk.length > limit) throw const _PayloadTooLarge();
+        bytes.add(chunk);
+      }
+    } finally {
+      await stream.cancel();
     }
     return utf8.decode(bytes.takeBytes());
   }
@@ -1128,10 +1215,4 @@ typedef _AuthResult = ({
 
 class _PayloadTooLarge implements Exception {
   const _PayloadTooLarge();
-}
-
-/// Benachrichtigung wartender `wait`-Anfragen eines Haushalts.
-class _Signal {
-  final completer = Completer<void>();
-  int waiting = 0;
 }

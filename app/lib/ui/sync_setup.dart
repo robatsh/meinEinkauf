@@ -354,13 +354,17 @@ class _SetupFlowState extends State<_SetupFlow> {
   Future<void> _submitCredentials() => _run(() async {
     final email = _email.text.trim();
     final password = _password.text;
-    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
+    if (!AccountProtocol.isEmail(email)) {
       _fail('Bitte eine gültige E-Mail-Adresse eingeben.');
       return;
     }
     if (_register) {
-      if (password.length < 12) {
+      if (password.runes.length < 12) {
         _fail('Das Passwort braucht mindestens 12 Zeichen.');
+        return;
+      }
+      if (password.length > 128) {
+        _fail('Das Passwort darf höchstens 128 Zeichen lang sein.');
         return;
       }
       if (password != _repeat.text) {
@@ -396,11 +400,7 @@ class _SetupFlowState extends State<_SetupFlow> {
     }
     if (!mounted) return;
     try {
-      await _withSecondFactor(
-        context,
-        (otp) =>
-            api.login(email, password, deviceName(), secret: secret, otp: otp),
-      );
+      await _loginWithSecondFactor(context, api, email, password, secret);
     } on ApiException catch (error) {
       if (error.code != AccountProtocol.codeEmailUnverified) rethrow;
       _verifyCode.clear();
@@ -426,23 +426,19 @@ class _SetupFlowState extends State<_SetupFlow> {
       _password.text,
     );
     if (!mounted) return;
-    await _withSecondFactor(
-      context,
-      (otp) => api.login(
-        email,
-        _password.text,
-        deviceName(),
-        secret: secret,
-        otp: otp,
-      ),
-    );
+    await _loginWithSecondFactor(context, api, email, _password.text, secret);
     await _afterLogin(api);
   });
 
   Future<void> _resendVerification() => _run(() async {
     final api = _api ??= ServerApi(_serverUri!);
     await api.resendVerification(_email.text.trim());
-    if (mounted) _snack(context, 'Neuer Code ist unterwegs.');
+    if (mounted) {
+      _snack(
+        context,
+        'Bitte prüfe dein Postfach. Pro Minute wird höchstens ein Code verschickt.',
+      );
+    }
   });
 
   Future<void> _forgotPassword() async {

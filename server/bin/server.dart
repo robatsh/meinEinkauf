@@ -87,6 +87,7 @@ Future<void> main(List<String> args) async {
   }
   final db = sqlite3.open(file.path);
   try {
+    db.execute('PRAGMA trusted_schema = OFF');
     if (backupNow) {
       stdout.writeln('Gesichert: ${backups.create(db, 'manuell').path}');
       return;
@@ -269,6 +270,7 @@ int _restore(File db, File source, Backups backups, {required bool force}) {
   if (db.existsSync()) {
     final current = sqlite3.open(db.path);
     try {
+      current.execute('PRAGMA trusted_schema = OFF');
       stdout.writeln(
         'Bisheriger Stand gesichert: '
         '${backups.create(current, 'vor-wiederherstellung').path}',

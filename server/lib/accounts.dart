@@ -21,6 +21,8 @@ part 'two_factor.dart';
 
 class SessionExpired implements Exception {}
 
+class InvitationExpired implements Exception {}
+
 enum LoginStatus {
   ok,
   invalid,
@@ -56,6 +58,12 @@ LoginResult _loginFail(LoginStatus status, [TwoFactorMethod? method]) => (
 /// Ergebnis einer Passwortprüfung.
 enum SecretCheck { ok, invalid, upgrade }
 
+typedef _CheckedSecret = ({
+  SecretCheck status,
+  String? accountKey,
+  ({String salt, String hash})? migration,
+});
+
 /// Nachweis des Passworts: der in der App abgeleitete Anmeldenachweis
 /// ([AccountSecret.auth], samt öffentlichem Kontoschlüssel) – oder das
 /// Passwort selbst (Webseiten des Servers, ältere Apps); dann leitet der
@@ -82,6 +90,7 @@ enum SyncStatus { ok, cursorAhead, resyncRequired, futureTimestamp }
 
 class Accounts {
   Accounts(this.db) {
+    db.execute('PRAGMA trusted_schema = OFF');
     db.execute('PRAGMA foreign_keys = ON');
     db.execute('PRAGMA journal_mode = WAL');
     db.execute('PRAGMA busy_timeout = 5000');
@@ -191,55 +200,44 @@ class Accounts {
     return difference == 0;
   }
 
-  /// Prüft [secret] gegen [row] (rechnet auch ohne Konto, gegen Timing).
-  ///
-  /// Ältere Konten (`kdf = 0`) speichern den Hash des Passworts selbst:
-  /// Kommt das Passwort, stellt der Server sie hier auf den
-  /// Anmeldenachweis um und legt den Kontoschlüssel an; kommt nur ein
-  /// Nachweis, lautet die Antwort [SecretCheck.upgrade].
-  Future<SecretCheck> _check(Row? row, String email, Secret secret) async {
+  /// Prüft nur den Nachweis, auch ohne Konto (gegen Timing). Änderungen
+  /// an Passwort und Schlüssel erst nach vollständiger Anmeldung übernehmen.
+  Future<_CheckedSecret> _check(Row? row, String email, Secret secret) async {
+    const invalid = (
+      status: SecretCheck.invalid,
+      accountKey: null,
+      migration: null,
+    );
     final salt = row?['salt'] as String? ?? base64UrlEncode(List.filled(16, 0));
     if (row != null && row['kdf'] == 0) {
       final password = secret.password;
       if (password == null) {
         await _passwordHash(secret.auth!, salt);
-        return SecretCheck.upgrade;
+        return (status: SecretCheck.upgrade, accountKey: null, migration: null);
       }
       if (!_sameHash(
         await _passwordHash(password, salt),
         row['password_hash'],
       )) {
-        return SecretCheck.invalid;
+        return invalid;
       }
       final resolved = await _resolve(email, secret);
       final next = _salt();
       final hash = await _passwordHash(resolved.auth, next);
-      _transaction(() {
-        db.execute(
-          'UPDATE accounts SET salt = ?, password_hash = ?, kdf = ? '
-          'WHERE id = ? AND password_hash = ?',
-          [
-            next,
-            base64UrlEncode(hash),
-            AccountSecret.version,
-            row['id'],
-            row['password_hash'],
-          ],
-        );
-        if (db.updatedRows == 1) {
-          setAccountKey(row['id'] as String, resolved.accountKey!);
-        }
-      });
-      return SecretCheck.ok;
+      return (
+        status: SecretCheck.ok,
+        accountKey: resolved.accountKey,
+        migration: (salt: next, hash: base64UrlEncode(hash)),
+      );
     }
     final resolved = await _resolve(email, secret);
     final hash = await _passwordHash(resolved.auth, salt);
-    if (row == null || !_sameHash(hash, row['password_hash'])) {
-      return SecretCheck.invalid;
-    }
-    final key = resolved.accountKey;
-    if (key != null) setAccountKey(row['id'] as String, key);
-    return SecretCheck.ok;
+    if (row == null || !_sameHash(hash, row['password_hash'])) return invalid;
+    return (
+      status: SecretCheck.ok,
+      accountKey: resolved.accountKey,
+      migration: null,
+    );
   }
 
   // Konten und Sitzungen
@@ -249,6 +247,7 @@ class Accounts {
     String email,
     Secret secret, {
     bool verified = true,
+    String? invitation,
   }) async {
     final resolved = await _resolve(email, secret);
     final salt = _salt();
@@ -272,6 +271,16 @@ class Accounts {
         ],
       );
       if (db.updatedRows != 1) return false;
+      if (invitation != null) {
+        // Unter derselben Schreibsperre wie das INSERT. Bei einer
+        // konkurrierenden Registrierung auch das Konto zurückrollen.
+        db.execute(
+          'UPDATE invitations SET registered_by = ? WHERE token_hash = ? '
+          'AND registered_by IS NULL AND used_at IS NULL AND expires_at > ?',
+          [id, _tokenHash(invitation), now],
+        );
+        if (db.updatedRows != 1) throw InvitationExpired();
+      }
       final key = resolved.accountKey;
       if (key != null) setAccountKey(id, key);
       return true;
@@ -289,83 +298,94 @@ class Accounts {
     String? otp,
   }) async {
     final checked = _credentials('email', email);
-    switch (await _check(checked, email, secret)) {
+    final result = await _check(checked, email, secret);
+    switch (result.status) {
       case SecretCheck.invalid:
         return _loginFail(LoginStatus.invalid);
       case SecretCheck.upgrade:
         return _loginFail(LoginStatus.upgrade);
       case SecretCheck.ok:
     }
-    // Die Umstellung eines älteren Kontos hat den Hash eben geändert; sonst
-    // gilt der geprüfte Stand (eine Änderung währenddessen macht die
-    // Anmeldung unten ungültig).
-    final row = checked!['kdf'] == 0 ? _credentials('email', email) : checked;
-    if (row == null) {
-      return _loginFail(LoginStatus.invalid);
-    }
-    if (row['disabled'] == 1) {
-      return _loginFail(LoginStatus.disabled);
-    }
-    // E-Mail noch nicht bestätigt (nur solange die Bestätigung verlangt
-    // wird; Betreiber dürfen immer).
-    if (row['email_verified_at'] == null &&
-        row['is_admin'] != 1 &&
-        flag('verify_email')) {
-      return _loginFail(LoginStatus.unverified);
-    }
-    final method = TwoFactorMethod.parse(row['two_factor']);
-    if (method != null) {
-      final accountId = row['id'] as String;
-      if (otp == null || otp.isEmpty) {
-        return (
-          status: LoginStatus.secondFactor,
-          token: null,
-          sessionId: null,
-          method: method,
-          mailCode: method == TwoFactorMethod.email
-              ? issueLoginCode(accountId)
-              : null,
+    return _transaction(() {
+      // Während der Passwortprüfung können sich Sperre, Passwort oder
+      // zweiter Faktor ändern. Unter Schreibsperre erneut lesen.
+      final row = _credentials('id', checked!['id'] as String);
+      if (row == null || row['password_hash'] != checked['password_hash']) {
+        return _loginFail(LoginStatus.invalid);
+      }
+      if (row['disabled'] == 1) {
+        return _loginFail(LoginStatus.disabled);
+      }
+      // E-Mail noch nicht bestätigt (nur solange die Bestätigung verlangt
+      // wird; Betreiber dürfen immer).
+      if (row['email_verified_at'] == null &&
+          row['is_admin'] != 1 &&
+          flag('verify_email')) {
+        return _loginFail(LoginStatus.unverified);
+      }
+      final method = TwoFactorMethod.parse(row['two_factor']);
+      if (method != null) {
+        final accountId = row['id'] as String;
+        if (otp == null || otp.isEmpty) {
+          return (
+            status: LoginStatus.secondFactor,
+            token: null,
+            sessionId: null,
+            method: method,
+            mailCode: method == TwoFactorMethod.email
+                ? issueLoginCode(accountId)
+                : null,
+          );
+        }
+        if (!checkSecondFactor(accountId, otp)) {
+          return _loginFail(LoginStatus.secondFactorInvalid, method);
+        }
+      }
+      final token = randomToken(32);
+      final tokenHash = _tokenHash(token);
+      final id = randomToken(16);
+      final now = _now;
+      db.execute('DELETE FROM sessions WHERE expires_at <= ?', [now]);
+      db.execute(
+        'INSERT INTO sessions (token_hash, id, account_id, device_name, '
+        'created_at, last_seen_at, expires_at) SELECT ?, ?, id, ?, ?, ?, ? '
+        'FROM accounts WHERE id = ? AND salt = ? AND password_hash = ? AND disabled = 0',
+        [
+          tokenHash,
+          id,
+          device,
+          now,
+          now,
+          device == null ? now + sessionLifetime.inMilliseconds : null,
+          row['id'],
+          row['salt'],
+          row['password_hash'],
+        ],
+      );
+      if (db.updatedRows == 0) {
+        return _loginFail(LoginStatus.invalid);
+      }
+      if (result.migration case final migration?) {
+        db.execute(
+          'UPDATE accounts SET salt = ?, password_hash = ?, kdf = ? WHERE id = ?',
+          [migration.salt, migration.hash, AccountSecret.version, row['id']],
         );
       }
-      if (!checkSecondFactor(accountId, otp)) {
-        return _loginFail(LoginStatus.secondFactorInvalid, method);
+      if (result.accountKey case final key?) {
+        setAccountKey(row['id'] as String, key);
       }
-    }
-    final token = randomToken(32);
-    final tokenHash = _tokenHash(token);
-    final id = randomToken(16);
-    final now = _now;
-    db.execute('DELETE FROM sessions WHERE expires_at <= ?', [now]);
-    db.execute(
-      'INSERT INTO sessions (token_hash, id, account_id, device_name, '
-      'created_at, last_seen_at, expires_at) SELECT ?, ?, id, ?, ?, ?, ? '
-      'FROM accounts WHERE id = ? AND salt = ? AND password_hash = ? AND disabled = 0',
-      [
-        tokenHash,
-        id,
-        device,
+      db.execute('UPDATE accounts SET last_active_at = ? WHERE id = ?', [
         now,
-        now,
-        device == null ? now + sessionLifetime.inMilliseconds : null,
         row['id'],
-        row['salt'],
-        row['password_hash'],
-      ],
-    );
-    if (db.updatedRows == 0) {
-      return _loginFail(LoginStatus.invalid);
-    }
-    db.execute('UPDATE accounts SET last_active_at = ? WHERE id = ?', [
-      now,
-      row['id'],
-    ]);
-    return (
-      status: LoginStatus.ok,
-      token: token,
-      sessionId: id,
-      method: method,
-      mailCode: null,
-    );
+      ]);
+      return (
+        status: LoginStatus.ok,
+        token: token,
+        sessionId: id,
+        method: method,
+        mailCode: null,
+      );
+    });
   }
 
   /// Angemeldetes, nicht gesperrtes Konto samt `session_id`.
@@ -479,7 +499,11 @@ class Accounts {
   Future<SecretCheck> verifySecret(String accountId, Secret secret) async {
     final found = _credentials('id', accountId);
     if (found == null) return SecretCheck.invalid;
-    return _check(found, found['email'] as String, secret);
+    final result = await _check(found, found['email'] as String, secret);
+    return _credentials('id', accountId)?['password_hash'] ==
+            found['password_hash']
+        ? result.status
+        : SecretCheck.invalid;
   }
 
   Future<SecretCheck> deleteWithPassword(
@@ -490,11 +514,10 @@ class Accounts {
     final found = _credentials('id', accountId);
     if (found == null) return SecretCheck.invalid;
     final check = await _check(found, found['email'] as String, secret);
-    if (check != SecretCheck.ok) return check;
-    final credentials = _credentials('id', accountId)!;
+    if (check.status != SecretCheck.ok) return check.status;
     return inSession(sessionId, () {
       final current = _credentials('id', accountId);
-      return current?['password_hash'] == credentials['password_hash'] &&
+      return current?['password_hash'] == found['password_hash'] &&
               deleteAccount(accountId)
           ? SecretCheck.ok
           : SecretCheck.invalid;
@@ -514,8 +537,7 @@ class Accounts {
     if (found == null) return SecretCheck.invalid;
     final email = found['email'] as String;
     final check = await _check(found, email, current);
-    if (check != SecretCheck.ok) return check;
-    final credentials = _credentials('id', accountId)!;
+    if (check.status != SecretCheck.ok) return check.status;
     final resolved = await _resolve(email, next);
     final salt = _salt();
     final hash = await _passwordHash(resolved.auth, salt);
@@ -528,10 +550,11 @@ class Accounts {
           base64UrlEncode(hash),
           AccountSecret.version,
           accountId,
-          credentials['password_hash'],
+          found['password_hash'],
         ],
       );
       if (db.updatedRows != 1) return false;
+      _invalidateCodes(accountId);
       _replaceAccountKey(accountId, resolved.accountKey);
       final devices = db.select(
         'SELECT 1 FROM sessions WHERE account_id = ? AND id != ? '
@@ -613,6 +636,7 @@ class Accounts {
     ]);
     final found = db.updatedRows == 1;
     if (disabled) {
+      _invalidateCodes(accountId);
       db.execute('DELETE FROM sessions WHERE account_id = ? AND recovery = 0', [
         accountId,
       ]);
@@ -879,10 +903,11 @@ class Accounts {
         'SELECT i.household_id, i.keyring, i.used_at FROM invitations i '
         'JOIN households h ON h.id = i.household_id '
         'WHERE i.token_hash = ? AND i.expires_at > ? AND h.rotation_needed = 0 '
+        'AND (i.registered_by IS NULL OR i.registered_by = ?) '
         'AND (i.used_at IS NULL OR (i.used_by = ? AND i.epoch = h.key_epoch '
         'AND EXISTS (SELECT 1 FROM memberships m WHERE '
         'm.household_id = i.household_id AND m.account_id = ?)))',
-        [tokenHash, now, accountId, accountId],
+        [tokenHash, now, accountId, accountId, accountId],
       ).firstOrNull;
       if (invitation == null) return null;
       final householdId = invitation['household_id'] as String;

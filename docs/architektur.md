@@ -58,8 +58,10 @@ Das Verfahren folgt dem Vorbild von Passwortmanagern wie Bitwarden:
 
 - Die App leitet aus E-Mail-Adresse und Passwort mit **Argon2id** ein
   Geheimnis ab und daraus per HKDF zwei Werte: einen **Anmeldenachweis**
-  und einen **Kontoschlüssel** (X25519). Das Passwort selbst verlässt die
-  App nicht.
+  und einen **Kontoschlüssel** (X25519). Für normale Anmeldungen sendet die
+  App nur den Nachweis und den öffentlichen Schlüssel. Nur bei der
+  Umstellung eines alten Kontos kann sie nach ausdrücklicher Zustimmung
+  das Passwort über HTTPS senden.
 - Der Server speichert vom Anmeldenachweis nur einen weiteren
   Argon2id-Hash mit eigenem Salt, vom Kontoschlüssel nur den öffentlichen
   Teil.

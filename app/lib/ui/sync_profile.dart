@@ -408,15 +408,12 @@ class _AccountCard extends StatelessWidget {
       } else {
         final secret = await ServerApi.deriveSecret(account.email, password);
         if (!context.mounted) return;
-        await _withSecondFactor(
+        await _loginWithSecondFactor(
           context,
-          (otp) => api.login(
-            account.email,
-            password,
-            deviceName(),
-            secret: secret,
-            otp: otp,
-          ),
+          api,
+          account.email,
+          password,
+          secret,
         );
       }
       var fresh = valid == null;
@@ -486,6 +483,8 @@ class _AccountCard extends StatelessWidget {
       confirmLabel: 'Ändern',
       validate: (v) => v[1].runes.length < 12
           ? 'Das neue Passwort braucht mindestens 12 Zeichen.'
+          : v[1].length > 128
+          ? 'Das neue Passwort darf höchstens 128 Zeichen lang sein.'
           : v[1] != v[2]
           ? 'Die beiden neuen Passwörter sind nicht gleich.'
           : null,

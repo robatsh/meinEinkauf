@@ -46,39 +46,50 @@ extension _AccountRoutes on EinkaufServer {
   static bool _isIpAddress(String host) =>
       InternetAddress.tryParse(host.replaceAll(RegExp(r'^\[|\]$'), '')) != null;
 
-  /// Darf registriert werden? `null` = ja, sonst die Ablehnung.
-  _AuthResult? _registrationGate(Request request, Map<String, Object?> input) {
+  /// Die zur Registrierung verwendete Einladung wird beim Anlegen des
+  /// Kontos reserviert. Ein gültiger Registrierungscode genügt auch allein.
+  ({String? invitation, _AuthResult? error}) _registrationGate(
+    Map<String, Object?> input,
+  ) {
+    const allow = (invitation: null, error: null);
     switch (registrationMode) {
       case RegistrationMode.open:
-        return null;
+        return allow;
       case RegistrationMode.closed:
-        return EinkaufServer._fail(
-          403,
-          'Auf diesem Server ist die Registrierung geschlossen.',
-          AccountProtocol.codeRegistrationClosed,
+        return (
+          invitation: null,
+          error: EinkaufServer._fail(
+            403,
+            'Auf diesem Server ist die Registrierung geschlossen.',
+            AccountProtocol.codeRegistrationClosed,
+          ),
         );
       case RegistrationMode.restricted:
-        // Codes raten zählt wie Anmeldeversuche.
-        if (!_limiter.allow(_clientIp(request))) {
-          return EinkaufServer._limitResult;
-        }
         final invite = input['invite'];
-        if (invite is String && accounts.invitationValid(invite)) return null;
+        if (invite is String && accounts.invitationValid(invite)) {
+          return (invitation: invite, error: null);
+        }
         final code = input['code'];
         final expected = accounts.setting('registration_code') ?? '';
         if (code is String && code.isNotEmpty && expected.isNotEmpty) {
-          if (_sameSecret(code.trim(), expected)) return null;
-          return EinkaufServer._fail(
-            403,
-            'Der Registrierungscode stimmt nicht.',
-            AccountProtocol.codeRegistrationRestricted,
+          if (_sameSecret(code.trim(), expected)) return allow;
+          return (
+            invitation: null,
+            error: EinkaufServer._fail(
+              403,
+              'Der Registrierungscode stimmt nicht.',
+              AccountProtocol.codeRegistrationRestricted,
+            ),
           );
         }
-        return EinkaufServer._fail(
-          403,
-          'Für die Registrierung auf diesem Server brauchst du eine '
-          'Einladung oder den Registrierungscode des Betreibers.',
-          AccountProtocol.codeRegistrationRestricted,
+        return (
+          invitation: null,
+          error: EinkaufServer._fail(
+            403,
+            'Für die Registrierung auf diesem Server brauchst du eine '
+            'Einladung oder den Registrierungscode des Betreibers.',
+            AccountProtocol.codeRegistrationRestricted,
+          ),
         );
     }
   }
@@ -187,15 +198,14 @@ extension _AccountRoutes on EinkaufServer {
     ),
   );
 
-  /// `false`, wenn gerade erst ein Code verschickt wurde.
-  bool _sendVerification(String email) {
+  void _sendVerification(String email) {
     final account = accounts.accountByEmail(email);
-    if (account == null || account['email_verified_at'] != null) return true;
+    if (account == null || account['email_verified_at'] != null) return;
     final issued = accounts.issueCode(
       account['id'] as String,
       CodePurpose.verify,
     );
-    if (issued == null) return false;
+    if (issued == null) return;
     _sendInBackground(
       Mail(
         to: email,
@@ -207,7 +217,6 @@ extension _AccountRoutes on EinkaufServer {
             'Wenn du dich nicht registriert hast, ignoriere diese E-Mail.\n',
       ),
     );
-    return true;
   }
 
   void _sendInBackground(Mail mail) {
@@ -215,7 +224,7 @@ extension _AccountRoutes on EinkaufServer {
     if (settings == null) return;
     unawaited(
       mailer.send(settings, mail).catchError((Object error) {
-        stderr.writeln('E-Mail an ${mail.to} nicht verschickt: $error');
+        stderr.writeln('E-Mail-Versand fehlgeschlagen (${error.runtimeType}).');
       }),
     );
   }
@@ -243,6 +252,12 @@ extension _AccountRoutes on EinkaufServer {
     final address = input['email'];
     final email = address is String ? Accounts.normalizeEmail(address) : '';
     if (!_limiter.allow(_clientIp(request))) return EinkaufServer._tooMany();
+    if ((route.first == 'email' ||
+            route.last == 'forgot' ||
+            (route.last == 'reset' && input['token'] == null)) &&
+        !AccountProtocol.isEmail(email)) {
+      return EinkaufServer._error(400, 'Ungültige E-Mail-Adresse.');
+    }
     switch (route) {
       case ['email', 'verify']:
         final code = input['code'];
@@ -252,7 +267,8 @@ extension _AccountRoutes on EinkaufServer {
         return _codeResponse(accounts.verifyEmail(email, code.trim()));
       case ['email', 'resend']:
         if (smtpSettings == null) return _mailUnavailable();
-        if (!_sendVerification(email)) return EinkaufServer._tooMany();
+        // Auch während der Versandsperre keine Auskunft über das Konto.
+        _sendVerification(email);
         return Response(204);
       case ['password', 'forgot']:
         if (smtpSettings == null) return _mailUnavailable();
@@ -308,7 +324,12 @@ extension _AccountRoutes on EinkaufServer {
             'Das neue Passwort braucht 12 bis 128 Zeichen.',
           );
         }
-        if (token is! String && (code is! String || email.isEmpty)) {
+        if (token != null &&
+            (token is! String || token.isEmpty || token.length > 128)) {
+          return EinkaufServer._error(400, 'Ungültiger Link.');
+        }
+        if (token == null &&
+            (code is! String || code.length > 16 || email.isEmpty)) {
           return EinkaufServer._error(400, 'Bitte den Code eingeben.');
         }
         if (!await _hashing.acquire()) return EinkaufServer._tooMany();

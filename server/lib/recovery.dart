@@ -76,6 +76,17 @@ extension AccountRecovery on Accounts {
   static String _codeHash(String accountId, String code) =>
       Accounts._tokenHash('$accountId:$code');
 
+  /// Nach Passwortwechsel und Kontosperre gelten alte Links, E-Mail-Codes
+  /// und noch nicht bestätigte Authenticator-Einrichtungen nicht mehr.
+  void _invalidateCodes(String accountId) {
+    db.execute('DELETE FROM email_codes WHERE account_id = ?', [accountId]);
+    db.execute('DELETE FROM login_codes WHERE account_id = ?', [accountId]);
+    db.execute(
+      'UPDATE accounts SET totp_pending = NULL, totp_pending_session = NULL, totp_pending_until = NULL WHERE id = ?',
+      [accountId],
+    );
+  }
+
   /// Stellt einen neuen sechsstelligen Code aus; `null`, wenn gerade erst
   /// einer verschickt wurde (gegen Mail-Fluten).
   IssuedCode? issueCode(String accountId, CodePurpose purpose) {
@@ -203,7 +214,10 @@ extension AccountRecovery on Accounts {
       consume: false,
     );
     if (peek.status != CodeStatus.ok) return peek.status;
-    if (twoFactor(peek.accountId!) == TwoFactorMethod.totp) {
+    final accountId = peek.accountId!;
+    final before = _credentials('id', accountId);
+    if (before == null || before['disabled'] == 1) return CodeStatus.invalid;
+    if (twoFactor(accountId) == TwoFactorMethod.totp) {
       if (otp == null || otp.isEmpty) return CodeStatus.secondFactor;
       if (!checkSecondFactor(peek.accountId!, otp)) {
         db.execute(
@@ -220,23 +234,25 @@ extension AccountRecovery on Accounts {
         (owner == null || email == null || owner['email'] != email)) {
       return CodeStatus.invalid;
     }
-    final result = _redeem(
-      CodePurpose.reset,
-      email: email,
-      code: code,
-      token: token,
-    );
-    if (result.status != CodeStatus.ok) return result.status;
-    final accountId = result.accountId!;
-    final address =
-        db.select('SELECT email FROM accounts WHERE id = ?', [
-              accountId,
-            ]).single['email']
-            as String;
-    final resolved = await Accounts._resolve(address, secret);
+    final resolved = await Accounts._resolve(before['email'] as String, secret);
     final salt = Accounts._salt();
     final hash = await Accounts._passwordHash(resolved.auth, salt);
-    _transaction(() {
+    return _transaction(() {
+      final current = _credentials('id', accountId);
+      if (current == null ||
+          current['disabled'] == 1 ||
+          current['password_hash'] != before['password_hash'] ||
+          current['two_factor'] != before['two_factor'])
+        return CodeStatus.invalid;
+      final result = _redeem(
+        CodePurpose.reset,
+        email: email,
+        code: code,
+        token: token,
+      );
+      if (result.status != CodeStatus.ok) return result.status;
+      if (result.accountId != accountId) return CodeStatus.invalid;
+      _invalidateCodes(accountId);
       db.execute(
         'UPDATE accounts SET salt = ?, password_hash = ?, kdf = ?, '
         'email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?',
@@ -266,8 +282,8 @@ extension AccountRecovery on Accounts {
         '(SELECT email FROM accounts WHERE id = ?)',
         [accountId],
       );
+      return CodeStatus.ok;
     });
-    return CodeStatus.ok;
   }
 
   /// Konto zu einem Reset-Link, ohne ihn einzulösen.
@@ -276,7 +292,7 @@ extension AccountRecovery on Accounts {
       : db.select(
           'SELECT a.email FROM email_codes c JOIN accounts a '
           'ON a.id = c.account_id WHERE c.token_hash = ? AND c.purpose = ? '
-          'AND c.expires_at > ?',
+          'AND a.disabled = 0 AND c.attempts < $maxAttempts AND c.expires_at > ?',
           [Accounts._tokenHash(token), CodePurpose.reset.name, Accounts._now],
         ).firstOrNull;
 
@@ -296,7 +312,7 @@ extension AccountRecovery on Accounts {
       Accounts._inviteToken.hasMatch(token) &&
       db.select(
         'SELECT 1 FROM invitations WHERE token_hash = ? AND used_at IS NULL '
-        'AND expires_at > ?',
+        'AND registered_by IS NULL AND expires_at > ?',
         [Accounts._tokenHash(token), Accounts._now],
       ).isNotEmpty;
 

@@ -95,6 +95,27 @@ class Setup {
 }
 
 void main() {
+  test('Minutenlimits trennen ungültige Anfragen und einzelne Keys', () async {
+    final s = await Setup.create();
+    final first = await s.createKey({});
+    final second = await s.createKey({});
+    Future<int> status(String token) async => (await call(
+      s.server,
+      'GET',
+      '/api/ext/v1/key',
+      token: token,
+    )).statusCode;
+    for (var i = 0; i < 60; i++) {
+      expect(await status('ungueltig'), 401);
+    }
+    expect(await status('ungueltig'), 429);
+    for (var i = 0; i < 120; i++) {
+      expect(await status(first.token), 200);
+    }
+    expect(await status(first.token), 429);
+    expect(await status(second.token), 200);
+  });
+
   test(
     'Key anlegen, Artikel eintragen, abholen, Rückmeldung, Statistik',
     () async {

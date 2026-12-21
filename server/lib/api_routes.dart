@@ -19,11 +19,15 @@ extension _ApiRoutes on EinkaufServer {
       auth != null && auth.startsWith('Bearer ') ? auth.substring(7) : null,
     );
     if (key == null) {
+      if (!_externalFailures.allow(_clientIp(request)))
+        return EinkaufServer._tooMany();
       return EinkaufServer._json(401, {
         'error': 'API-Key ungültig oder abgelaufen.',
         'code': ApiProtocol.codeInvalidKey,
       });
     }
+    if (!_externalRequests.allow(key['id'] as String))
+      return EinkaufServer._tooMany();
     switch ((request.method, route)) {
       case ('GET', ['key']):
         return EinkaufServer._json(200, {
@@ -331,7 +335,9 @@ extension _ApiRoutes on EinkaufServer {
           if (id is! String ||
               id.length > 64 ||
               !ApiProtocol.reportable.contains(status) ||
-              at == null) {
+              at == null ||
+              at.toUtc().year < 1970 ||
+              at.toUtc().year > 9999) {
             return EinkaufServer._error(400, 'Ungültige Statusmeldung.');
           }
           reports.add((

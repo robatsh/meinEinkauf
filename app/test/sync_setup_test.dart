@@ -67,6 +67,62 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  test(
+    'Keine automatische Passwortübertragung bei Fehlern und Umleitungen',
+    () async {
+      final api = ServerApi(Uri.parse('https://einkauf.example.net'));
+      addTearDown(api.close);
+      const email = 'oma@example.net';
+      const password = 'mein langes Passwort';
+      for (final status in [400, 409, 307]) {
+        respond = (request) {
+          expect(request.followRedirects, isFalse);
+          expect(request.body, isNot(contains(password)));
+          return http.Response(
+            status == 409 ? '{"code":"password_upgrade"}' : '{}',
+            status,
+          );
+        };
+        await expectLater(
+          api.login(email, password, 'Test'),
+          throwsA(isA<ApiException>()),
+        );
+        await expectLater(
+          api.register(email, password),
+          throwsA(isA<ApiException>()),
+        );
+        await expectLater(
+          api.changePassword(email, password, password),
+          throwsA(isA<ApiException>()),
+        );
+        await expectLater(
+          api.deleteAccount(email, password),
+          throwsA(isA<ApiException>()),
+        );
+        await expectLater(
+          api.resetPassword(email: email, password: password, code: '123456'),
+          throwsA(isA<ApiException>()),
+        );
+      }
+      expect(requests, hasLength(15));
+      respond = (_) => http.Response('{}', 404);
+      await expectLater(
+        api.resetPassword(token: 'link', password: password),
+        throwsA(isA<ApiException>()),
+      );
+      expect(requests, hasLength(16));
+      expect(requests.last, 'POST /api/v1/password/reset/email');
+    },
+  );
+
+  test('Serverprüfung akzeptiert keine übergroßen Antworten', () async {
+    final api = ServerApi(Uri.parse('https://einkauf.example.net'));
+    addTearDown(api.close);
+    respond = (_) =>
+        http.Response(jsonEncode({'status': 'ok', 'extra': 'a' * 8192}), 200);
+    await expectLater(api.checkServer(), throwsA(isA<ApiException>()));
+  });
+
   testWidgets('Neu einrichten: Server wird vor den Anmeldedaten geprüft', (
     tester,
   ) async {
@@ -155,6 +211,48 @@ void main() {
       newAccount ? 'Nein, ich bin neu' : 'Ja, ich habe schon ein Konto',
     );
   }
+
+  testWidgets('Kontoumstellung über HTTPS erst nach bewusster Zustimmung', (
+    tester,
+  ) async {
+    final db = await open(tester);
+    await toCredentials(tester, newAccount: false);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'E-Mail-Adresse'),
+      'oma@example.net',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Passwort'),
+      'mein langes Passwort',
+    );
+    final logins = <Map>[];
+    respond = (request) {
+      logins.add(jsonDecode(request.body) as Map);
+      return http.Response(
+        '{"code":"password_upgrade","error":"Umstellung erforderlich."}',
+        409,
+      );
+    };
+    Future<void> tap(String label) async {
+      await tester.tap(find.text(label).last);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await tap('Anmelden');
+    expect(find.textContaining('https://einkauf.example.net'), findsWidgets);
+    await tap('Abbrechen');
+    expect(logins, hasLength(1));
+    expect(logins.single, isNot(contains('password')));
+    await tap('Anmelden');
+    await tap('Passwort senden');
+    expect(logins, hasLength(3));
+    expect(logins[1], isNot(contains('password')));
+    expect(logins.last['password'], 'mein langes Passwort');
+    await tester.pumpWidget(const SizedBox());
+    await db.close();
+  });
 
   testWidgets('Registrierung mit Code, dann E-Mail bestätigen', (tester) async {
     restrictedServer();

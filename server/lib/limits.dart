@@ -3,7 +3,9 @@ import 'dart:collection';
 
 /// Begrenzt gleichzeitige Arbeit (z. B. Argon2) mit Warteschlange.
 class Semaphore {
-  Semaphore(this.max, this.timeout);
+  Semaphore(this.max, this.timeout, {this.maxQueued = 32});
+
+  final int maxQueued;
 
   final int max;
   final Duration timeout;
@@ -16,6 +18,7 @@ class Semaphore {
       _active++;
       return true;
     }
+    if (_queue.length >= maxQueued) return false;
     final waiter = Completer<bool>();
     _queue.add(waiter);
     final timer = Timer(timeout, () {
@@ -38,25 +41,36 @@ class Semaphore {
 
 /// Gleitendes Zeitfenster pro Schlüssel (Client-IP).
 class RateLimiter {
-  RateLimiter(this.limit, {this.window = const Duration(minutes: 1)});
+  RateLimiter(
+    this.limit, {
+    this.window = const Duration(minutes: 1),
+    this.maxKeys = 10000,
+  });
 
   final int limit;
   final Duration window;
-  final _hits = <String, List<DateTime>>{};
-  DateTime _lastSweep = DateTime.now();
+  final int maxKeys;
+  final _hits = <String, Queue<int>>{};
+  final _clock = Stopwatch()..start();
 
   bool allow(String key) {
-    final now = DateTime.now();
-    final cutoff = now.subtract(window);
-    if (now.difference(_lastSweep) > window) {
-      // Veraltete Einträge entfernen, damit der Speicher nicht wächst.
-      _hits.removeWhere((_, hits) => hits.last.isBefore(cutoff));
-      _lastSweep = now;
+    if (limit <= 0) return false;
+    final now = _clock.elapsedMilliseconds;
+    final cutoff = now - window.inMilliseconds;
+    // Reihenfolge nach dem letzten erlaubten Aufruf. Auch bei vielen
+    // wechselnden Adressen weder unbegrenzt wachsen noch aktive Limits verdrängen.
+    while (_hits.isNotEmpty && _hits.values.first.last <= cutoff) {
+      _hits.remove(_hits.keys.first);
     }
-    final hits = _hits.putIfAbsent(key, () => [])
-      ..removeWhere((hit) => hit.isBefore(cutoff));
+    final hits = _hits[key] ?? Queue<int>();
+    if (hits.isEmpty && _hits.length >= maxKeys) return false;
+    while (hits.isNotEmpty && hits.first <= cutoff) {
+      hits.removeFirst();
+    }
     if (hits.length >= limit) return false;
-    hits.add(now);
+    hits.addLast(now);
+    _hits.remove(key);
+    _hits[key] = hits;
     return true;
   }
 }

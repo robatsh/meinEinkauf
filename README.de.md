@@ -36,7 +36,8 @@ zeigen Werbung oder sammeln Daten. meinEinkauf macht es andersherum:
   Verschlüsseltes.
 - **Anmelden, und alles ist da.** Wie bei einem Passwortmanager: Auf einem
   neuen Handy oder im Browser anmelden, und alle Haushalte erscheinen –
-  das Passwort verlässt die App dabei nicht.
+  die App sendet einen Anmeldenachweis. Nur bei der Umstellung eines alten
+  Kontos fragt sie, ob sie das Passwort über HTTPS senden darf.
 - **Kein Google, kein Tracking, keine Werbung.** Keine Play-Dienste, keine
   Push-Dienste, keine Analyse. Der QR-Scanner basiert auf zxing-cpp.
 

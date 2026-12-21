@@ -43,31 +43,43 @@ extension TwoFactor on Accounts {
 
   /// Neues TOTP-Geheimnis (Base32) für die Einrichtung; gilt erst nach
   /// [confirmTotp]. Eine bestehende App-Anmeldung bleibt bis dahin.
-  String startTotp(String accountId) {
+  String startTotp(String accountId, String sessionId) {
     final secret = _base32(
       List.generate(20, (_) => Accounts._random.nextInt(256)),
     );
-    db.execute('UPDATE accounts SET totp_pending = ? WHERE id = ?', [
-      secret,
-      accountId,
-    ]);
+    db.execute(
+      'UPDATE accounts SET totp_pending = ?, totp_pending_session = ?, '
+      'totp_pending_until = ? WHERE id = ?',
+      [
+        secret,
+        sessionId,
+        Accounts._now + const Duration(minutes: 10).inMilliseconds,
+        accountId,
+      ],
+    );
     return secret;
   }
 
   /// Schaltet die Authenticator-App ein, wenn [code] zum vorbereiteten
   /// Geheimnis passt. Liefert neue Wiederherstellungscodes, sonst `null`.
-  List<String>? confirmTotp(String accountId, String code) => _transaction(() {
+  List<String>? confirmTotp(
+    String accountId,
+    String sessionId,
+    String code,
+  ) => _transaction(() {
     final pending =
-        db.select('SELECT totp_pending FROM accounts WHERE id = ?', [
-              accountId,
-            ]).firstOrNull?['totp_pending']
+        db.select(
+              'SELECT totp_pending FROM accounts WHERE id = ? '
+              'AND totp_pending_session = ? AND totp_pending_until > ?',
+              [accountId, sessionId, Accounts._now],
+            ).firstOrNull?['totp_pending']
             as String?;
     if (pending == null) return null;
     final step = _matchingStep(pending, code, 0);
     if (step == null) return null;
     db.execute(
       "UPDATE accounts SET two_factor = 'totp', totp_secret = totp_pending, "
-      'totp_pending = NULL, totp_last_step = ? WHERE id = ?',
+      'totp_pending = NULL, totp_pending_session = NULL, totp_pending_until = NULL, totp_last_step = ? WHERE id = ?',
       [step, accountId],
     );
     db.execute('DELETE FROM login_codes WHERE account_id = ?', [accountId]);
@@ -78,7 +90,7 @@ extension TwoFactor on Accounts {
   List<String> enableEmailTwoFactor(String accountId) => _transaction(() {
     db.execute(
       "UPDATE accounts SET two_factor = 'email', totp_secret = NULL, "
-      'totp_pending = NULL WHERE id = ?',
+      'totp_pending = NULL, totp_pending_session = NULL, totp_pending_until = NULL WHERE id = ?',
       [accountId],
     );
     return _newBackupCodes(accountId);
@@ -93,7 +105,7 @@ extension TwoFactor on Accounts {
   bool disableTwoFactor(String accountId) => _transaction(() {
     db.execute(
       'UPDATE accounts SET two_factor = NULL, totp_secret = NULL, '
-      'totp_pending = NULL WHERE id = ? AND two_factor IS NOT NULL',
+      'totp_pending = NULL, totp_pending_session = NULL, totp_pending_until = NULL WHERE id = ? AND two_factor IS NOT NULL',
       [accountId],
     );
     final changed = db.updatedRows == 1;
