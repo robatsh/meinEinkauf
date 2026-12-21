@@ -345,4 +345,154 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await db.close();
   });
+
+  testWidgets('Einladung: schon angemeldet, annehmen ohne Passwort', (
+    tester,
+  ) async {
+    final server = Uri.parse('https://einkauf.example.net');
+    final invite = InviteLink(
+      server: server,
+      token: 'einladungstoken-1234567890',
+      key: HouseholdKey.generate(),
+    );
+    final sealed = (await tester.runAsync(
+      () => KeySeal.withSecret(
+        KeyRing.single(HouseholdKey.generate()),
+        invite.key,
+      ),
+    ))!;
+    final auth = <String, String?>{};
+    respond = (request) {
+      final path = request.url.path;
+      auth[path] = request.headers['authorization'];
+      return switch (path) {
+        '/health' ||
+        '/api/v1/server-info' => http.Response('{"status":"ok"}', 200),
+        '/api/v1/devices/current/session' => http.Response(
+          '{"token":"zweitetoken"}',
+          200,
+        ),
+        '/api/v1/invitations/accept' => http.Response(
+          jsonEncode({
+            'id': 'h2',
+            'name': 'Oma und Opa',
+            'role': 'member',
+            'keyring': sealed,
+          }),
+          200,
+        ),
+        _ => http.Response('{}', 503), // Abgleich darf scheitern
+      };
+    };
+    final db = AppDatabase(
+      DatabaseConnection(
+        NativeDatabase.memory(),
+        closeStreamsSynchronously: true,
+      ),
+    );
+    final sync = SyncService(db);
+    await tester.runAsync(
+      () => sync.connect(
+        SyncConfig(
+          server: Uri.parse('https://EINKAUF.example.net/'),
+          token: 'ersttoken',
+          email: 'oma@example.net',
+          householdId: 'h1',
+          householdName: 'Familie',
+          ring: KeyRing.single(HouseholdKey.generate()),
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SyncScreen(sync: sync, invite: invite),
+      ),
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.textContaining('schon als oma@example.net'), findsOneWidget);
+    expect(find.text('E-Mail-Adresse'), findsNothing);
+
+    await tester.tap(find.text('Einladung annehmen').last);
+    // Schlüsselbund entschlüsseln und Haushalt speichern brauchen echte
+    // Zeit, nicht nur Testzeit.
+    for (var i = 0; i < 50 && find.text('Geschafft!').evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Geschafft!'), findsOneWidget);
+    expect(requests, isNot(contains('POST /api/v1/login')));
+    expect(auth['/api/v1/devices/current/session'], 'Bearer ersttoken');
+    expect(auth['/api/v1/invitations/accept'], 'Bearer zweitetoken');
+    expect(
+      sync.household('h2')?.config.value.token,
+      'zweitetoken',
+      reason: 'eigene Sitzung je Haushalt',
+    );
+
+    await tester.pumpWidget(const SizedBox());
+    sync.dispose();
+    // Wartezeiten des Abgleichs (Wiederholung nach Fehler) ablaufen lassen.
+    await tester.pump(const Duration(minutes: 10));
+    await db.close();
+  });
+
+  testWidgets('Einladung: anderes Konto führt zur normalen Anmeldung', (
+    tester,
+  ) async {
+    final db = AppDatabase(
+      DatabaseConnection(
+        NativeDatabase.memory(),
+        closeStreamsSynchronously: true,
+      ),
+    );
+    respond = (request) => switch (request.url.path) {
+      '/health' ||
+      '/api/v1/server-info' => http.Response('{"status":"ok"}', 200),
+      _ => http.Response('{}', 503),
+    };
+    final sync = SyncService(db);
+    await tester.runAsync(
+      () => sync.connect(
+        SyncConfig(
+          server: Uri.parse('https://einkauf.example.net'),
+          token: 'ersttoken',
+          email: 'oma@example.net',
+          householdId: 'h1',
+          householdName: 'Familie',
+          ring: KeyRing.single(HouseholdKey.generate()),
+        ),
+      ),
+    );
+    final invite = InviteLink(
+      server: Uri.parse('https://einkauf.example.net'),
+      token: 'einladungstoken-1234567890',
+      key: HouseholdKey.generate(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SyncScreen(sync: sync, invite: invite),
+      ),
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.text('Mit einem anderen Konto annehmen'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Hast du schon ein Konto auf diesem Server?'), findsOne);
+    await tester.tap(find.byTooltip('Zurück'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Mit einem anderen Konto annehmen'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    sync.dispose();
+    await db.close();
+  });
 }

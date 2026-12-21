@@ -74,6 +74,7 @@ Der Server liefert auch die Webversion unter `/app/` aus.
 | [App](app/README.md) | Aufbau, Builds für Android und Web |
 | [API für andere Apps](docs/api-fuer-apps.md) | Artikel aus der eigenen App auf eine Liste setzen (curl, Kotlin, JavaScript) |
 | [Gemeinsames Paket](shared/README.md) | Datenmodell, Sync-Protokoll und Verschlüsselung für App und Server |
+| [Mitmachen](CONTRIBUTING.md) | Regeln, Versionsschema und Release-Ablauf |
 
 ## Lizenz
 

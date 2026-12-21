@@ -69,9 +69,13 @@ erhalten.
 | Geste | Wirkung |
 | --- | --- |
 | Antippen | Abhaken bzw. wieder öffnen |
-| Lange drücken | Artikel bearbeiten (Name, Menge, Einheit; dort auch Löschen) |
+| Stift ✏️ (oder lange drücken) | Artikel bearbeiten (Name, Menge, Einheit; dort auch **Löschen**) |
 | Wischen | Löschen, mit „Rückgängig“ in der Meldung unten |
 | „Erledigt (n)“ → **Entfernen** | Alle abgehakten Artikel der Liste entfernen |
+
+Beim ersten Öffnen einer Liste erklärt ein Kasten „So geht’s“ diese Bedienung; „Verstanden“ blendet ihn dauerhaft aus.
+
+Ist das Gerät schon bei dem Server angemeldet, von dem eine Einladung kommt, genügt ein Tipp auf **Einladung annehmen** – ohne E-Mail und Passwort. Die App holt sich dafür eine weitere Sitzung des Geräts (`POST /devices/current/session`). Über „Mit einem anderen Konto annehmen“ geht es wie gewohnt mit der Anmeldung weiter.
 
 **Listenoptionen** (⋮ in der Liste oder in der Übersicht):
 

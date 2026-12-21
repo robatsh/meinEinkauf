@@ -75,6 +75,7 @@ The server also serves the web version at `/app/`.
 | [App](app/README.md) | Structure, building for Android and web |
 | [API for other apps](docs/api-fuer-apps.md) | Add items to a list from your own app (curl, Kotlin, JavaScript) |
 | [Shared package](shared/README.md) | Data model, sync protocol and crypto used by app and server |
+| [Contributing](CONTRIBUTING.md) | Rules, versioning scheme and release process (German) |
 
 ## License
 

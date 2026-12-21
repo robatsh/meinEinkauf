@@ -1,7 +1,8 @@
 name: Docker-Image
 
 # Baut das Server-Image (mit eingebauter Webversion) und legt es unter
-# ghcr.io/<owner>/meineinkauf ab:
+# ghcr.io/<owner>/meineinkauf ab (aus dem privaten Repo meinEinkauf-dev
+# als meineinkauf-dev, damit es das öffentliche Image nie überschreibt):
 #   main      → :edge
 #   v1.2.3    → :1.2.3, :1.2 und :latest (Vorabversionen ohne :latest)
 on:
@@ -35,7 +36,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository_owner }}/meineinkauf
+          images: ghcr.io/${{ github.repository_owner }}/${{ github.event.repository.name == 'meinEinkauf-dev' && 'meineinkauf-dev' || 'meineinkauf' }}
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}

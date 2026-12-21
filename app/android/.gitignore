@@ -12,3 +12,6 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# Test-Schlüssel der Dev-App (nicht geheim, siehe test-signing/README.md)
+!test-signing/test.jks

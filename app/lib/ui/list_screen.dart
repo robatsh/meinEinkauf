@@ -50,6 +50,17 @@ class _ListScreenState extends State<ListScreen> {
     db.setting(showAuthorsKey).then((value) {
       if (mounted && value == '0') setState(() => _showAuthors = false);
     });
+    db.setting(listHintKey).then((value) {
+      if (mounted && value == null) setState(() => _showHint = true);
+    });
+  }
+
+  /// Kurze Bedienhilfe über der Liste, bis man sie wegtippt.
+  bool _showHint = false;
+
+  Future<void> _hideHint() async {
+    setState(() => _showHint = false);
+    await db.setSetting(listHintKey, '1');
   }
 
   Future<void> _toggleAuthors() async {
@@ -293,6 +304,7 @@ class _ListScreenState extends State<ListScreen> {
                         ? const _EmptyList()
                         : ListView(
                             children: [
+                              if (_showHint) _Hint(onClose: _hideHint),
                               for (final group in open) _groupTile(group, list),
                               if (done.isNotEmpty)
                                 _DoneHeader(
@@ -355,14 +367,26 @@ class _ListScreenState extends State<ListScreen> {
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(color: muted),
               ),
-        trailing: amount.isEmpty
-            ? null
-            : Text(
+        // Bearbeiten sichtbar als Knopf; langes Drücken geht weiterhin.
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (amount.isNotEmpty)
+              Text(
                 amount,
                 style: theme.textTheme.bodyLarge?.copyWith(
                   color: checked ? muted : theme.colorScheme.primary,
                 ),
               ),
+            IconButton(
+              tooltip: '„${group.name}“ bearbeiten',
+              icon: const Icon(Icons.edit_outlined),
+              color: muted,
+              onPressed: () => _editGroup(group),
+            ),
+          ],
+        ),
+        contentPadding: const EdgeInsetsDirectional.only(start: 16, end: 4),
         onTap: () => _toggle(group),
         onLongPress: () => _editGroup(group),
       ),
@@ -402,6 +426,58 @@ class _DoneHeader extends StatelessWidget {
   }
 }
 
+/// Einstellung: Bedienhilfe über der Liste wurde weggetippt.
+const listHintKey = 'ui.list_hint_seen';
+
+/// Bedienhilfe, damit niemand die Gesten zufällig finden muss.
+class _Hint extends StatelessWidget {
+  const _Hint({required this.onClose});
+
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodyLarge?.copyWith(
+      color: theme.colorScheme.onSecondaryContainer,
+    );
+    Widget line(IconData icon, String text) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Icon(icon, color: theme.colorScheme.onSecondaryContainer),
+          const SizedBox(width: 12),
+          Expanded(child: Text(text, style: style)),
+        ],
+      ),
+    );
+    return Card(
+      color: theme.colorScheme.secondaryContainer,
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('So geht’s', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 12),
+            line(Icons.check_box_outlined, 'Artikel antippen: abhaken'),
+            line(Icons.edit_outlined, 'Stift antippen: ändern oder löschen'),
+            line(Icons.swipe_left, 'Nach links wischen: löschen'),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: onClose,
+                child: const Text('Verstanden'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _EmptyList extends StatelessWidget {
   const _EmptyList();
 
@@ -414,7 +490,7 @@ class _EmptyList extends StatelessWidget {
         child: Text(
           'Die Liste ist leer.\n\n'
           'Unten Artikel eintippen, Menge und Einheit sind optional.\n'
-          'Antippen hakt ab, lange drücken bearbeitet, wischen löscht.',
+          'Antippen hakt ab, der Stift ändert, wischen löscht.',
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyLarge?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,

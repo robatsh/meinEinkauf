@@ -5,6 +5,9 @@ part of 'sync_screen.dart';
 enum _Step {
   choose,
   invite,
+
+  /// Einladung auf einem Server, bei dem das Gerät schon angemeldet ist.
+  joinKnown,
   server,
   account,
   credentials,
@@ -16,6 +19,7 @@ enum _Step {
 /// Geführte Einrichtung: einladen lassen oder neuen Haushalt anlegen.
 ///
 /// Einladung:  Link → Konto ja/nein → Anmeldedaten → geschafft
+///             (schon angemeldet: Link → „Annehmen“ → geschafft)
 /// Neu:        Server → Konto ja/nein → Anmeldedaten → Haushalt → geschafft
 ///
 /// Der Server wird geprüft, bevor jemand E-Mail und Passwort eintippt.
@@ -86,6 +90,10 @@ class _SetupFlowState extends State<_SetupFlow> {
 
   bool get _viaInvite => _invite != null;
 
+  /// Konten, mit denen das Gerät beim Server der Einladung schon
+  /// angemeldet ist (je Konto eine Verbindung). Leer: normal anmelden.
+  List<SyncConfig> _knownAccounts = const [];
+
   @override
   void initState() {
     super.initState();
@@ -126,6 +134,9 @@ class _SetupFlowState extends State<_SetupFlow> {
   _Step? get _previous => switch (_step) {
     _Step.choose || _Step.done => null,
     _Step.invite || _Step.server => _Step.choose,
+    _Step.joinKnown => _Step.invite,
+    _Step.account when _viaInvite && _knownAccounts.isNotEmpty =>
+      _Step.joinKnown,
     _Step.account => _viaInvite ? _Step.invite : _Step.server,
     _Step.credentials when _loginOnly => kIsWeb ? _Step.choose : _Step.server,
     _Step.household when _loginOnly => _Step.credentials,
@@ -230,7 +241,60 @@ class _SetupFlowState extends State<_SetupFlow> {
     await _check(invite.server);
     _invite = invite;
     _serverUri = invite.server;
-    _go(_Step.account);
+    _knownAccounts = _accountsOn(invite.server);
+    _go(_knownAccounts.isEmpty ? _Step.account : _Step.joinKnown);
+  });
+
+  /// Je Konto eine bestehende Verbindung zu [server].
+  List<SyncConfig> _accountsOn(Uri server) {
+    final byEmail = <String, SyncConfig>{};
+    for (final h in widget.sync.households.value) {
+      final config = h.config.value;
+      if (sameServer(config.server, server)) {
+        byEmail.putIfAbsent(config.email.toLowerCase(), () => config);
+      }
+    }
+    return byEmail.values.toList();
+  }
+
+  /// Einladung mit einer weiteren Sitzung des schon angemeldeten Kontos
+  /// annehmen: ohne Passwort, ohne zweiten Faktor. Klappt das nicht (Gerät
+  /// abgemeldet, älterer Server), geht es mit E-Mail und Passwort weiter.
+  Future<void> _joinAs(SyncConfig known) => _run(() async {
+    // Die geprüfte Adresse der Einladung: gleicher Server, einheitlich
+    // geschrieben (die gespeicherte kann etwa auf „/“ enden).
+    final server = _serverUri!;
+    final source = ServerApi(server, token: known.token);
+    String token;
+    try {
+      token = await source.cloneSession();
+    } on ApiException {
+      _email.text = known.email;
+      _chooseAccount(register: false);
+      _fail(
+        'Die bestehende Anmeldung reicht dafür nicht. Bitte melde dich '
+        'einmal mit E-Mail und Passwort an.',
+      );
+      return;
+    } finally {
+      source.close();
+    }
+    _api?.close();
+    final api = _api = ServerApi(server, token: token);
+    _email.text = known.email;
+    try {
+      await _afterLogin(api);
+    } on ApiException {
+      // Einladung abgelaufen o. Ä.: die neue Sitzung nicht liegen lassen.
+      if (_connected == null) {
+        try {
+          await api.logout();
+        } on ApiException {
+          // Bleibt im Konto unter „Meine Geräte“ sichtbar.
+        }
+      }
+      rethrow;
+    }
   });
 
   Future<void> _useServer() => _run(() async {
@@ -499,6 +563,7 @@ class _SetupFlowState extends State<_SetupFlow> {
     final children = switch (_step) {
       _Step.choose => _chooseStep(context),
       _Step.invite => _inviteStep(context),
+      _Step.joinKnown => _joinKnownStep(context),
       _Step.server => _serverStep(context),
       _Step.account => _accountStep(context),
       _Step.credentials => _credentialsStep(context),
@@ -795,6 +860,45 @@ class _SetupFlowState extends State<_SetupFlow> {
       style: Theme.of(context).textTheme.bodySmall,
     ),
   ];
+
+  List<Widget> _joinKnownStep(BuildContext context) {
+    final accounts = _knownAccounts;
+    final single = accounts.length == 1;
+    return [
+      _StepHeader(step: 2, of: 2, title: 'Einladung annehmen'),
+      _Notice(
+        single
+            ? 'Du bist bei diesem Server schon als ${accounts.single.email} '
+                  'angemeldet. Ein Passwort brauchst du nicht.'
+            : 'Du bist bei diesem Server schon angemeldet. Mit welchem Konto '
+                  'möchtest du beitreten?',
+        success: true,
+      ),
+      const SizedBox(height: 24),
+      if (single)
+        _PrimaryButton(
+          label: 'Einladung annehmen',
+          icon: Icons.check,
+          busy: _busy,
+          busyLabel: 'Einladung wird angenommen …',
+          onPressed: () => _joinAs(accounts.single),
+        )
+      else
+        for (final known in accounts)
+          _ChoiceCard(
+            icon: Icons.person_outline,
+            title: known.email,
+            text: 'Mit diesem Konto beitreten.',
+            onTap: _busy ? null : () => _joinAs(known),
+          ),
+      const SizedBox(height: 16),
+      TextButton(
+        style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+        onPressed: _busy ? null : () => _go(_Step.account),
+        child: const Text('Mit einem anderen Konto annehmen'),
+      ),
+    ];
+  }
 
   List<Widget> _accountStep(BuildContext context) => [
     _StepHeader(

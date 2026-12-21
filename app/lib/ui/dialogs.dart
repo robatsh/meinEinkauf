@@ -264,16 +264,7 @@ class _ItemDialogState extends State<_ItemDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Row(
-        children: [
-          const Expanded(child: Text('Artikel bearbeiten')),
-          IconButton(
-            tooltip: 'Löschen',
-            icon: const Icon(Icons.delete_outline),
-            onPressed: () => Navigator.pop(context, ItemDeleted()),
-          ),
-        ],
-      ),
+      title: const Text('Artikel bearbeiten'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -316,12 +307,28 @@ class _ItemDialogState extends State<_ItemDialog> {
           ],
         ),
       ),
+      // Löschen links und beschriftet, damit man es nicht suchen muss.
+      actionsAlignment: MainAxisAlignment.spaceBetween,
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+        TextButton.icon(
+          style: TextButton.styleFrom(
+            foregroundColor: Theme.of(context).colorScheme.error,
+          ),
+          onPressed: () => Navigator.pop(context, ItemDeleted()),
+          icon: const Icon(Icons.delete_outline),
+          label: const Text('Löschen'),
         ),
-        FilledButton(onPressed: _save, child: const Text('Speichern')),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Abbrechen'),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(onPressed: _save, child: const Text('Speichern')),
+          ],
+        ),
       ],
     );
   }

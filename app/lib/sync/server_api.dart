@@ -243,6 +243,16 @@ Uri? parseServerAddress(String text) {
   );
 }
 
+/// Dieselbe Serveradresse? Groß-/Kleinschreibung des Hosts, Standardport
+/// und Schrägstriche am Ende spielen keine Rolle.
+bool sameServer(Uri a, Uri b) {
+  String path(Uri u) => u.path.replaceAll(RegExp(r'/+$'), '');
+  return a.scheme.toLowerCase() == b.scheme.toLowerCase() &&
+      a.host.toLowerCase() == b.host.toLowerCase() &&
+      a.port == b.port &&
+      path(a) == path(b);
+}
+
 /// REST-Client für den meinEinkauf-Server (`/api/v1`).
 class ServerApi {
   ServerApi(this.server, {this.token, http.Client? client})

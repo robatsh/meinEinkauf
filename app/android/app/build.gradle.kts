@@ -13,6 +13,11 @@ val keyProperties = Properties().apply {
     if (file.exists()) file.inputStream().use { load(it) }
 }
 
+// Test-App „meinEinkauf Dev“ (Workflow „Test-APK“ im Dev-Repo, lokal mit
+// MEINEINKAUF_DEV=1): eigene App-ID neben der echten App, signiert mit dem
+// Test-Schlüssel aus test-signing/ (nicht geheim, siehe README dort).
+val devBuild = System.getenv("MEINEINKAUF_DEV") == "1"
+
 android {
     namespace = "de.meineinkauf.mein_einkauf"
     compileSdk = flutter.compileSdkVersion
@@ -35,9 +40,23 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appLabel"] = "meinEinkauf"
+        if (devBuild) {
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            manifestPlaceholders["appLabel"] = "meinEinkauf Dev"
+        }
     }
 
     signingConfigs {
+        if (devBuild) {
+            create("test") {
+                keyAlias = "test"
+                keyPassword = "meineinkauf-test"
+                storeFile = rootProject.file("test-signing/test.jks")
+                storePassword = "meineinkauf-test"
+            }
+        }
         if (keyProperties.isNotEmpty()) {
             create("release") {
                 keyAlias = keyProperties.getProperty("keyAlias")
@@ -50,7 +69,8 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.findByName("release")
+            signingConfig = signingConfigs.findByName("test")
+                ?: signingConfigs.findByName("release")
                 ?: signingConfigs.getByName("debug")
         }
     }

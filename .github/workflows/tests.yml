@@ -5,12 +5,16 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # Auch als Vorstufe von „Veröffentlichen“ (Dev-Repo).
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: tests-${{ github.ref }}
+  # github.workflow ist beim Aufruf der Name des Aufrufers: Ein Release
+  # bricht so keinen laufenden Test von main ab und umgekehrt.
+  group: tests-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

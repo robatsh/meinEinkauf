@@ -12,7 +12,8 @@ beschreibt die Bedienung und die Voraussetzungen für gemeinsame Listen.
 - Eingabe mit eigenen Feldern für Artikel, Menge und Einheit (Einheit aus
   festem Katalog). Wer „2 kg Mehl“ ins Artikelfeld tippt, bekommt es
   trotzdem in die Felder zerlegt.
-- Antippen hakt ab, lange drücken bearbeitet, wischen löscht (mit „Rückgängig“).
+- Antippen hakt ab, der Stift (oder lange drücken) bearbeitet, wischen löscht
+  (mit „Rückgängig“). Ein Hinweis beim ersten Öffnen erklärt das.
 - Abgehakte Artikel gesammelt entfernen.
 - Einkaufsmodus mit großen Feldern; der Bildschirm bleibt dabei an.
 - **Konto:** Registrierung mit Registrierungscode, wenn der Server das
@@ -128,3 +129,19 @@ Sync lokal testen: Server mit `EINKAUF_PORT=8099` starten. Im Emulator
 heißt der Rechner `10.0.2.2:8099`, im Browser `127.0.0.1:8099`.
 
 Die APK liegt unter `build/app/outputs/flutter-apk/app-release.apk`.
+
+### Test-App „meinEinkauf Dev“
+
+Mit `MEINEINKAUF_DEV=1` entsteht statt der echten App die Test-App
+**meinEinkauf Dev** (App-ID `de.meineinkauf.mein_einkauf.dev`). Sie läuft
+neben der echten App, hat eigene Daten und wird mit dem nicht geheimen
+Test-Schlüssel aus `android/test-signing/` signiert:
+
+```sh
+MEINEINKAUF_DEV=1 flutter build apk --release
+```
+
+Im Dev-Repo baut der Workflow „Test-APK“ sie automatisch: bei Pull
+Requests als Download am Lauf, nach jedem Push auf `main` als
+Vorabversion **dev** unter „Releases“ (`meinEinkauf-Dev.apk`). Neue
+Test-APKs lassen sich als Update über die alte installieren.

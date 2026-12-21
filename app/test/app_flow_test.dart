@@ -172,4 +172,47 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await db.close();
   });
+
+  testWidgets('Bedienhilfe und Stift: bearbeiten und löschen sichtbar', (
+    tester,
+  ) async {
+    final db = AppDatabase(
+      DatabaseConnection(
+        NativeDatabase.memory(),
+        closeStreamsSynchronously: true,
+      ),
+    );
+    await tester.pumpWidget(EinkaufApp(db: db));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Liste anlegen'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Wocheneinkauf');
+    await tester.tap(find.text('Anlegen'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Artikel'), 'Milch');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle();
+
+    // Hilfe erklärt die Bedienung, bis man sie wegtippt.
+    expect(find.text('So geht’s'), findsOneWidget);
+    await tester.tap(find.text('Verstanden'));
+    await tester.pumpAndSettle();
+    expect(find.text('So geht’s'), findsNothing);
+    expect(await db.setting('ui.list_hint_seen'), '1');
+
+    // Stift öffnet den Dialog, dort steht „Löschen“ beschriftet.
+    await tester.tap(find.byTooltip('„Milch“ bearbeiten'));
+    await tester.pumpAndSettle();
+    expect(find.text('Artikel bearbeiten'), findsOneWidget);
+    await tester.tap(find.text('Löschen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Milch'), findsNothing);
+    expect(find.text('„Milch“ gelöscht'), findsOneWidget);
+    await tester.tap(find.text('Rückgängig'));
+    await tester.pumpAndSettle();
+    expect(find.text('Milch'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await db.close();
+  });
 }
