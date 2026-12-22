@@ -48,7 +48,7 @@ Schreibweisen erkennt die Schnelleingabe:
 | Kilogramm | kg | `kg`, `kilo` |
 | Milliliter | ml | `ml` |
 | Liter | l | `l`, `liter` |
-| Packung | Pck | `pck`, `pck.`, `packung`, `packungen`, `pkg` |
+| Packung | Packung | `pck`, `pck.`, `packung`, `packungen`, `pkg` |
 | Dose | Dose | `dose`, `dosen` |
 | Flasche | Fl | `fl`, `fl.`, `flasche`, `flaschen` |
 | Glas | Glas | `glas`, `gläser` |
@@ -91,6 +91,12 @@ Ist das Gerät schon bei dem Server angemeldet, von dem eine Einladung kommt, ge
   Eingabefeld. Er erscheint, sobald die Liste offene Artikel hat, und ist
   ausgeblendet, solange die Tastatur offen ist.
 - Große Kacheln, oben ein Fortschrittsbalken mit „erledigt / gesamt“.
+- Unter jedem Artikel steht die Menge mit Einheit, z. B. „1 kg“ oder
+  „2 Packung“. Fehlt sie, steht dort „keine Menge“. So weiß man im
+  Laden, ob ein Glas, ein Kilo oder drei Stück gemeint sind.
+- Bei Haushaltslisten steht darunter klein, wer den Artikel eingetragen
+  und wer ihn abgehakt hat. Das folgt dem Schalter „Namen an Artikeln
+  zeigen/ausblenden“ der Liste.
 - Antippen hakt ab oder öffnet wieder. Gleiche Artikel sind eine Kachel
   und werden gemeinsam abgehakt.
 - Auf Android bleibt der Bildschirm an, solange der Modus offen ist.

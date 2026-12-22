@@ -11,11 +11,20 @@ class ShoppingModeScreen extends StatefulWidget {
     required this.db,
     required this.listId,
     required this.title,
+    this.showAuthors = false,
+    this.me,
   });
 
   final AppDatabase db;
   final String listId;
   final String title;
+
+  /// Wer eingetragen und wer abgehakt hat (nur Haushaltslisten, Schalter
+  /// „Namen an Artikeln“ wie in der Listenansicht).
+  final bool showAuthors;
+
+  /// Eigenes Konto im Haushalt, damit „dir“ statt des Namens erscheint.
+  final String? me;
 
   @override
   State<ShoppingModeScreen> createState() => _ShoppingModeScreenState();
@@ -87,6 +96,9 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
             separatorBuilder: (_, _) => const SizedBox(height: 8),
             itemBuilder: (context, index) => _BigItem(
               group: items[index],
+              authors: widget.showAuthors
+                  ? items[index].authors(widget.me)
+                  : null,
               onTap: () async {
                 final group = items[index];
                 for (final id in group.ids) {
@@ -111,17 +123,21 @@ class _ShoppingModeScreenState extends State<ShoppingModeScreen> {
 }
 
 class _BigItem extends StatelessWidget {
-  const _BigItem({required this.group, required this.onTap});
+  const _BigItem({required this.group, required this.onTap, this.authors});
 
   final ItemGroup group;
   final VoidCallback onTap;
+
+  /// „von Anna · abgehakt von dir“; `null` blendet die Zeile aus.
+  final String? authors;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final amount = group.amount;
-    final breakdown = group.breakdown;
+    // Wie in der Listenansicht: Wünsche und Namen in einer kleinen Zeile.
+    final breakdown = [group.breakdown, authors].nonNulls.join(' · ');
     final checked = group.checked;
     final fg = checked ? scheme.onSurfaceVariant : scheme.onSurface;
     return Material(
@@ -169,7 +185,7 @@ class _BigItem extends StatelessWidget {
                           fontStyle: amount.isEmpty ? FontStyle.italic : null,
                         ),
                       ),
-                      if (breakdown != null)
+                      if (breakdown.isNotEmpty)
                         Text(
                           breakdown,
                           maxLines: 2,

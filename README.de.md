@@ -41,7 +41,7 @@ Was zu Hause noch dazukommt, sehe ich, sobald die Verbindung wieder steht.
 | Am Rechner planen | Öffne die Web-App unter `/app/` auf eurem Server. Unter Windows, macOS und Linux reicht der Browser. Für dieselben Listen auf dem Handy meldest du dich dort am selben Server an und nutzt einen gemeinsamen Haushalt. |
 | Jemanden einladen | Jedes Haushaltsmitglied kann „Jemanden einladen“ wählen. Persönlichen Link verschicken oder den QR-Code in der Android-App scannen lassen. Eine Einladung gilt sieben Tage, einmalig und für alle Listen dieses Haushalts. |
 | Für mehrere Haushalte einkaufen | Die WG auf deinem Server und die Familie auf dem Server deiner Eltern passen in dieselbe App. Jeder Haushalt hat einen eigenen Schlüssel und gleicht Änderungen getrennt ab. Listen lassen sich zwischen Haushalten und lokalem Speicher verschieben. |
-| Im Laden abhaken | „2 kg Mehl“ eintippen, gleiche Artikel zusammenfassen und sehen, wer etwas eingetragen oder abgehakt hat. Im Einkaufsmodus bleiben die Schaltflächen groß und auf Android das Display an. |
+| Im Laden abhaken | „2 kg Mehl“ eintippen, gleiche Artikel zusammenfassen und sehen, wer etwas eingetragen oder abgehakt hat. Unter jedem Artikel steht, wie viel mit soll („1 kg“, „3 Stk“ oder „keine Menge“). Im Einkaufsmodus bleiben die Schaltflächen groß und auf Android das Display an. |
 | Im Funkloch weiterarbeiten | Bereits geladene Listen bleiben bearbeitbar. Beim nächsten Abgleich führt die App Häkchen und Änderungen am Inhalt getrennt zusammen. |
 | Zurückblicken | Der Monatsrückblick zeigt häufige und doppelte Käufe sowie lange offene Artikel. Die Auswertung läuft lokal ohne Personenbezug. |
 

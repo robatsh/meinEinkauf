@@ -43,7 +43,7 @@ online, I see what the family added while I was away.
 | Plan on a computer | Open `/app/` on your server from Windows, macOS or Linux. Sign in to the same server on your phone and use a household list to sync across devices. |
 | Invite someone | Any household member can send a private link or show a QR code for the Android app to scan. Each invitation works once, expires after seven days and grants access to all lists in that household. |
 | Shop for several households | Keep your flatmates on your server and your family on theirs in one app. Each household has its own key and syncs independently. Move lists between households or back to local storage. |
-| Shop in the store | Type “2 kg flour”, combine matching items and see who added or checked off each one. Shopping mode offers large controls and keeps the Android screen awake. |
+| Shop in the store | Type “2 kg flour”, combine matching items and see who added or checked off each one. Every item shows how much to buy right under its name (“1 kg”, “3 Stk” or “keine Menge”). Shopping mode offers large controls and keeps the Android screen awake. |
 | Lose reception | Keep editing lists already on your device. When you reconnect, check marks and content changes merge separately. |
 | Look back | Monthly reviews show frequent purchases, duplicates and items left on the list for weeks. Calculations run locally without tracking individuals. |
 

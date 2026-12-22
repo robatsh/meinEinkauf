@@ -243,13 +243,20 @@ class _ListScreenState extends State<ListScreen> {
     );
   }
 
-  void _openShoppingMode(String title) {
+  void _openShoppingMode(ShoppingList list) {
     _inputBar.currentState?.unfocus();
+    // Wie in der Liste: Namen nur bei Haushaltslisten und wenn eingeschaltet.
+    final showAuthors = _showAuthors && list.household != null;
     Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) =>
-            ShoppingModeScreen(db: db, listId: widget.listId, title: title),
+        builder: (_) => ShoppingModeScreen(
+          db: db,
+          listId: widget.listId,
+          title: list.name,
+          showAuthors: showAuthors,
+          me: showAuthors ? _me(list) : null,
+        ),
       ),
     );
   }
@@ -326,7 +333,7 @@ class _ListScreenState extends State<ListScreen> {
                           ),
                           icon: const Icon(Icons.shopping_cart_outlined),
                           label: const Text('Einkaufen'),
-                          onPressed: () => _openShoppingMode(list.name),
+                          onPressed: () => _openShoppingMode(list),
                         ),
                       ),
                     ),
