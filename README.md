@@ -9,7 +9,9 @@
 
 <p align="center">
   <a href="README.de.md">🇩🇪 Deutsch</a> ·
-  <a href="https://github.com/robatsh/meinEinkauf/releases">Download</a> ·
+  <a href="https://github.com/robatsh/meinEinkauf/releases/latest/download/meinEinkauf.apk"><b>Download Android APK</b></a> ·
+  <a href="https://raw.githubusercontent.com/robatsh/meinEinkauf/main/server/compose.image.yaml">Docker Compose</a> ·
+  <a href="https://github.com/robatsh/meinEinkauf/releases/latest">Release</a> ·
   <a href="server/README.md">Run a server</a> ·
   <a href="LICENSE">MIT License</a>
 </p>
@@ -26,44 +28,87 @@
 
 ## Why meinEinkauf?
 
-Most shopping list apps want an account with someone else's cloud, show ads or
-collect data. meinEinkauf works the other way round:
+My son wanted to add something to our shopping list from home while I was
+already at the store. Today our list lives on our own server. I can check
+things off even when there’s no signal between the shelves. Once I’m back
+online, I see what the family added while I was away.
 
-- **Works without an account.** Local lists live on your phone or in your
-  browser – offline, no sign-up.
-- **Share with your household on your own server.** One small Docker container,
-  SQLite, nothing else.
-- **The server can't read your lists.** Lists and items are encrypted on the
-  device (AES-256-GCM). The server only stores ciphertext.
-- **Log in and everything is there.** Like a password manager: sign in on a new
-  phone or in the browser and all your households appear. The app sends a
-  derived proof. Only when migrating a legacy account does it ask for permission
-  to send your password over HTTPS.
-- **No Google, no tracking, no ads.** No Play Services, no push services, no
-  analytics. The QR scanner is built on zxing-cpp.
+**One Docker container can serve many families.** Friends and neighbours can create their own households on your server. Each household has separate members, lists and encryption keys. The operator handles updates and backups for everyone.
 
 ## Features
 
-- 📝 Multiple lists, items with quantity and unit – type “2 kg flour” and it is split for you
-- 🛒 Shopping mode with big touch targets; the screen stays on
-- 👨‍👩‍👧 Households with members, roles and invitations by link or QR code
-- 🔄 Near real-time sync, offline editing, conflict-free merging per field
-- 🔐 End-to-end encryption, optional two-factor login (authenticator app or email), recovery key
-- 🔗 API keys let other apps (e.g. a recipe app) add items to a list – still end-to-end encrypted
-- 📊 Monthly review: what you bought most, what you bought twice
-- 🎨 Material You, follows your system's light/dark mode and colours
-- 🛠️ Admin area for operators: registration modes, SMTP, account cleanup, brute-force protection, backups, legal pages
+| What you want to do | How it works |
+| --- | --- |
+| Shop on your own | Local lists stay on your Android device or in that browser. No account required. |
+| Plan on a computer | Open `/app/` on your server from Windows, macOS or Linux. Sign in to the same server on your phone and use a household list to sync across devices. |
+| Invite someone | Any household member can send a private link or show a QR code for the Android app to scan. Each invitation works once, expires after seven days and grants access to all lists in that household. |
+| Shop for several households | Keep your flatmates on your server and your family on theirs in one app. Each household has its own key and syncs independently. Move lists between households or back to local storage. |
+| Shop in the store | Type “2 kg flour”, combine matching items and see who added or checked off each one. Shopping mode offers large controls and keeps the Android screen awake. |
+| Lose reception | Keep editing lists already on your device. When you reconnect, check marks and content changes merge separately. |
+| Look back | Monthly reviews show frequent purchases, duplicates and items left on the list for weeks. Calculations run locally without tracking individuals. |
+
+### Small details that help in the store
+
+- Enter “milk 2x”, “1,5 l milk” or “500g flour” and press Enter to move straight to the next item.
+- Matching requests share a row. Use the pencil to edit just one request. You can hide contributor names on each device.
+- Clearing checked items keeps your monthly history. Unchecking a purchase within 24 hours also corrects the review.
+
+[Practical examples, limitations and related tests (German)](docs/funktionsuebersicht.md#praxisfragen)
 
 ## Get started
 
-**Just the app:** download the APK from [Releases](https://github.com/robatsh/meinEinkauf/releases) and start
-with local lists. No server needed.
+Pull the latest image, then use the [Compose file](https://raw.githubusercontent.com/robatsh/meinEinkauf/main/server/compose.image.yaml) for setup.
 
-**Shared lists:** run your own server with Docker Compose. A ready-made image
-is published as `ghcr.io/robatsh/meineinkauf` – see the
-[quick start](server/README.md#schnellstart-mit-fertigem-image) or the
-[step-by-step guide](server/README.md#server-einrichten-schritt-für-schritt).
-The server also serves the web version at `/app/`.
+```sh
+docker pull ghcr.io/robatsh/meineinkauf:latest
+```
+
+1. **Start the server.** The [Docker Compose quick start](server/README.md#schnellstart-mit-fertigem-image)
+   bundles the server, SQLite and web app for x86-64 Linux. On the same
+   computer, open `http://127.0.0.1:18080/app/`.
+2. **Set up access.** [Create your account and configure administration](server/README.md#server-einrichten-schritt-für-schritt),
+   restrict registration and [set up HTTPS for other devices](server/zugang.md).
+   Use `/admin` to manage SMTP, login restrictions, backups and legal pages.
+3. **Try sharing.** [Download the Android APK](https://github.com/robatsh/meinEinkauf/releases/latest/download/meinEinkauf.apk)
+   or open the web app. Create a household, invite someone, add an item on
+   your computer and check it off on your phone to verify sync.
+
+**What happens to my existing lists?** If no household is connected and
+you create one, it takes in all local lists on that device. Review them
+before inviting anyone. Joining by invitation keeps existing lists local.
+Use “Verschieben …” to share individual lists.
+
+## Connect other apps
+
+Household managers can create a key under **Haushalt → Verbundene Apps →
+API-Key erstellen**. Each key targets exactly one household list. A recipe
+app can add ingredients without reading any list. Detailed feedback on its
+own items is off by default. Set a daily limit or expiry date, pause access
+or delete individual keys. Each key has a 90-day summary of items added,
+purchased and deleted. [API examples and status queries](docs/api-fuer-apps.md)
+
+## Security and recovery
+
+- Regular sync uses end-to-end encryption for lists and items. The server
+  processes account information, household names, memberships and technical
+  metadata. Server administrators do not automatically join households.
+- **API submissions** briefly reach the server as plaintext in memory.
+  It encrypts them for household devices before storage. A device imports
+  them on its next sync.
+- Optional two-factor authentication supports an authenticator app or email.
+  Ten single-use codes can replace the second factor. Save the separate
+  **recovery key** from your profile in case you reset your password with
+  no device still signed in. Database backups alone cannot decrypt lists.
+- Revoke a lost device under “Meine Geräte”. Key rotation during sync protects
+  future changes. Previously received data may remain on the old device.
+
+No ads, tracking or Google Play Services. The QR scanner uses zxing-cpp.
+
+## Looking ahead
+
+Two public proposals are open for discussion, [MCP integration](https://github.com/robatsh/meinEinkauf/issues/1)
+and [an Alexa skill](https://github.com/robatsh/meinEinkauf/issues/2).
+Neither is implemented or scheduled. The list API is available today.
 
 ## Documentation
 

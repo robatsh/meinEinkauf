@@ -135,11 +135,22 @@ void main() {
     }
     expect(find.text('Mehl'), findsOneWidget);
     expect(find.text('2 kg'), findsOneWidget);
-    expect(find.text('Milch'), findsOneWidget);
 
     // Abhaken (Hilfe und „Einkaufen“ kosten Platz: erst hinscrollen)
-    await tester.ensureVisible(find.text('Milch'));
+    await tester.scrollUntilVisible(
+      find.text('Milch'),
+      100,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     await tester.pumpAndSettle();
+    expect(find.text('Milch'), findsOneWidget);
+    // Ohne Menge steht es ausdrücklich unter dem Namen.
+    expect(find.text('keine Menge'), findsOneWidget);
     await tester.tap(find.text('Milch'));
     await tester.pumpAndSettle();
     expect(find.text('Erledigt (1)'), findsOneWidget);
@@ -218,6 +229,8 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Einkaufen'));
     await tester.pumpAndSettle();
     expect(find.text('0 / 1'), findsOneWidget);
+    // Auch im Einkaufsmodus: Menge (hier keine) unter dem Artikel.
+    expect(find.text('keine Menge'), findsOneWidget);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 

@@ -15,7 +15,7 @@ beschreibt die Bedienung und die Voraussetzungen für gemeinsame Listen.
 - Antippen hakt ab, der Stift (oder lange drücken) bearbeitet, wischen löscht
   (mit „Rückgängig“). Ein Hinweis beim ersten Öffnen erklärt das.
 - Abgehakte Artikel gesammelt entfernen.
-- Einkaufsmodus mit großen Feldern; der Bildschirm bleibt dabei an.
+- Einkaufsmodus mit großen Feldern. Auf Android bleibt der Bildschirm dabei an.
 - **Konto:** Registrierung mit Registrierungscode, wenn der Server das
   verlangt; E-Mail-Bestätigung per Code; „Passwort vergessen?“ bei der
   Anmeldung und im Profil (Code aus der E-Mail; in der Webversion auch
@@ -31,6 +31,7 @@ beschreibt die Bedienung und die Voraussetzungen für gemeinsame Listen.
   auf dem Gerät verschlüsselt. Eine
   geteilte Liste zeigt unter dem Namen ihren Haushalt; antippen öffnet ihn
   (Mitglieder, Einladen, Verbundene Apps).
+- **Mehrere Server:** Haushalte unterschiedlicher Server lassen sich gleichzeitig verbinden. Jeder Haushalt hat einen eigenen Schlüssel und gleicht Änderungen unabhängig ab. Einladungen gelten einmalig für sieben Tage und für alle Listen des jeweiligen Haushalts.
 - **Listen verschieben:** Über die Listenoptionen zwischen lokalem
   Speicher und verbundenen Haushalten wechseln.
 - **Verbundene Apps** (Haushalt → „Verbundene Apps“): Verwalter erstellen

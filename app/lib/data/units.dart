@@ -13,7 +13,7 @@ enum Unit {
   kilogram('kg', 'kg', Dimension.mass, ['kg', 'kilo'], factor: 1000),
   milliliter('ml', 'ml', Dimension.volume, ['ml'], factor: 1),
   liter('l', 'l', Dimension.volume, ['l', 'liter'], factor: 1000),
-  pack('pack', 'Pck', Dimension.count, [
+  pack('pack', 'Packung', Dimension.count, [
     'pck',
     'pck.',
     'packung',

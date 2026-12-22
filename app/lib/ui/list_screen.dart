@@ -374,32 +374,35 @@ class _ListScreenState extends State<ListScreen> {
               ? TextStyle(decoration: TextDecoration.lineThrough, color: muted)
               : null,
         ),
-        subtitle: breakdown == null
-            ? null
-            : Text(
+        // Menge immer unter dem Namen, auch wenn keine angegeben ist.
+        subtitle: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              amount.isEmpty ? 'keine Menge' : amount,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: amount.isEmpty || checked
+                    ? muted
+                    : theme.colorScheme.primary,
+                fontStyle: amount.isEmpty ? FontStyle.italic : null,
+              ),
+            ),
+            if (breakdown != null)
+              Text(
                 breakdown,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(color: muted),
               ),
-        // Bearbeiten sichtbar als Knopf; langes Drücken geht weiterhin.
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (amount.isNotEmpty)
-              Text(
-                amount,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: checked ? muted : theme.colorScheme.primary,
-                ),
-              ),
-            IconButton(
-              tooltip: '„${group.name}“ bearbeiten',
-              icon: const Icon(Icons.edit_outlined),
-              color: muted,
-              onPressed: () => _editGroup(group),
-            ),
           ],
+        ),
+        // Bearbeiten sichtbar als Knopf; langes Drücken geht weiterhin.
+        trailing: IconButton(
+          tooltip: '„${group.name}“ bearbeiten',
+          icon: const Icon(Icons.edit_outlined),
+          color: muted,
+          onPressed: () => _editGroup(group),
         ),
         contentPadding: const EdgeInsetsDirectional.only(start: 16, end: 4),
         onTap: () => _toggle(group),

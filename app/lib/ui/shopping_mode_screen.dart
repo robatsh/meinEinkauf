@@ -146,6 +146,7 @@ class _BigItem extends StatelessWidget {
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
@@ -155,6 +156,17 @@ class _BigItem extends StatelessWidget {
                           decoration: checked
                               ? TextDecoration.lineThrough
                               : null,
+                        ),
+                      ),
+                      // Menge immer sichtbar, auch wenn keine angegeben ist.
+                      Text(
+                        amount.isEmpty ? 'keine Menge' : amount,
+                        style: text.titleMedium?.copyWith(
+                          color: amount.isEmpty || checked
+                              ? scheme.onSurfaceVariant
+                              : scheme.primary,
+                          fontWeight: amount.isEmpty ? null : FontWeight.w600,
+                          fontStyle: amount.isEmpty ? FontStyle.italic : null,
                         ),
                       ),
                       if (breakdown != null)
@@ -169,16 +181,6 @@ class _BigItem extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (amount.isNotEmpty) ...[
-                  const SizedBox(width: 12),
-                  Text(
-                    amount,
-                    style: text.titleLarge?.copyWith(
-                      color: checked ? fg : scheme.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
               ],
             ),
           ),

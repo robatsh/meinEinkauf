@@ -9,6 +9,23 @@ Liste und erfahren bei aktivierter Rückmeldung, ob sie gekauft wurden.
 Die [Funktionsübersicht](../docs/funktionsuebersicht.md#server-für-gemeinsame-nutzung)
 beschreibt die Serverfunktionen für Haushalte und Betreiber.
 
+## Was teilt ihr miteinander?
+
+Ein Docker-Container kann viele Familien versorgen. Jede Familie legt auf
+derselben Instanz ihren eigenen Haushalt an und verwaltet ihre Mitglieder
+selbst. Listen und Schlüssel bleiben pro Haushalt getrennt. Updates und
+Datenbanksicherungen betreffen die ganze Instanz. Die App verbindet auch Haushalte
+verschiedener Server. Die [Serververwaltung](verwaltung.md) und die Verwaltung
+eines Haushalts sind getrennte Rollen. Eine Einladung per Link oder QR-Code
+gilt für den ganzen Haushalt. Für eine einzelne Liste kann ein Haushaltsverwalter
+stattdessen einer Anwendung einen [API-Key](../docs/api-fuer-apps.md) zum
+Einreichen von Artikeln geben.
+
+Beim normalen Abgleich sind Listeninhalte Ende zu Ende verschlüsselt.
+API-Eingaben verarbeitet der Server kurz im Klartext und verschlüsselt sie
+vor dem Speichern. Hinweise zu Metadaten, Sicherungen und persönlichen
+Wiederherstellungsschlüsseln stehen unter [Datenschutz im Detail](../docs/funktionsuebersicht.md#datenschutz-im-detail).
+
 ## Welches Gerät passt zu dir?
 
 | Was du vorhast | So kannst du starten |
