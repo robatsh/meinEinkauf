@@ -87,8 +87,9 @@ Ist das Gerät schon bei dem Server angemeldet, von dem eine Einladung kommt, ge
 
 ### Einkaufsmodus
 
-- Das Einkaufswagen-Symbol erscheint nur, wenn die Liste offene Artikel
-  hat.
+- Der Knopf **„Einkaufen“** steht unten in der Liste über dem
+  Eingabefeld. Er erscheint, sobald die Liste offene Artikel hat, und ist
+  ausgeblendet, solange die Tastatur offen ist.
 - Große Kacheln, oben ein Fortschrittsbalken mit „erledigt / gesamt“.
 - Antippen hakt ab oder öffnet wieder. Gleiche Artikel sind eine Kachel
   und werden gemeinsam abgehakt.

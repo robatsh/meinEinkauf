@@ -91,7 +91,7 @@ Folgt dem System: Material 3, Farben aus dem Android-Farbschema
 ## Entwickeln
 
 Die folgenden Befehle im Verzeichnis `app/` ausführen. Der Stand wurde
-mit Flutter 3.50.1 und Dart 3.14.0 geprüft. Für den Android-Build wird
+mit Flutter 3.50.4 und Dart 3.14.4 geprüft. Für den Android-Build wird
 zusätzlich ein eingerichtetes Android-SDK benötigt.
 
 Das aktuelle Datenbankschema ist Version 5. Beim Schritt auf Schema 2 bleiben
@@ -129,19 +129,3 @@ Sync lokal testen: Server mit `EINKAUF_PORT=8099` starten. Im Emulator
 heißt der Rechner `10.0.2.2:8099`, im Browser `127.0.0.1:8099`.
 
 Die APK liegt unter `build/app/outputs/flutter-apk/app-release.apk`.
-
-### Test-App „meinEinkauf Dev“
-
-Mit `MEINEINKAUF_DEV=1` entsteht statt der echten App die Test-App
-**meinEinkauf Dev** (App-ID `de.meineinkauf.mein_einkauf.dev`). Sie läuft
-neben der echten App, hat eigene Daten und wird mit dem nicht geheimen
-Test-Schlüssel aus `android/test-signing/` signiert:
-
-```sh
-MEINEINKAUF_DEV=1 flutter build apk --release
-```
-
-Im Dev-Repo baut der Workflow „Test-APK“ sie automatisch: bei Pull
-Requests als Download am Lauf, nach jedem Push auf `main` als
-Vorabversion **dev** unter „Releases“ (`meinEinkauf-Dev.apk`). Neue
-Test-APKs lassen sich als Update über die alte installieren.

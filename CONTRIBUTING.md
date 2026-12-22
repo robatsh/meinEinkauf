@@ -1,8 +1,16 @@
 # Mitmachen bei meinEinkauf
 
-Danke für dein Interesse! Ideen und Fehler bitte als
-[Issue](https://github.com/robatsh/meinEinkauf/issues) melden, Änderungen
-als Pull Request.
+Schön, dass du da bist! Wir freuen uns über jede Rückmeldung, und dafür
+musst du nicht programmieren können:
+
+- **Fehler** und alles, was **nicht gut funktioniert** oder umständlich
+  ist: [Fehler melden](https://github.com/robatsh/meinEinkauf/issues/new?template=fehler.yml)
+- **Wünsche und Ideen**, auch unfertige:
+  [Wunsch oder Idee](https://github.com/robatsh/meinEinkauf/issues/new?template=wunsch.yml)
+- **Änderungen** am Code oder an der Doku: als Pull Request, Regeln unten.
+- **Sicherheitslücken** bitte vertraulich, siehe [SECURITY.md](SECURITY.md).
+
+Issues dürfen gern auch auf Englisch sein.
 
 ## Grundregeln
 
@@ -46,24 +54,16 @@ verschoben oder umbenannt, die nächste Version macht es richtig.
   um 1, auch wenn die Versionsnummer gleich bleibt. Android installiert
   ein Update nur mit höherer Build-Nummer (`versionCode`).
 
-## Ein Release veröffentlichen
+## Releases
 
-1. Auf `main` sind alle Änderungen committet und die Tests in GitHub
-   Actions grün.
-2. Nummer nach der Tabelle oben wählen. Ändert sich die App: `version:` in
-   `app/pubspec.yaml` anpassen (Build-Nummer +1) und committen.
-3. Ändert sich die App: APK bauen und **mit dem Release-Schlüssel**
-   signieren (`android/key.properties`, siehe
-   [App-README](app/README.md#entwickeln)). Ein anders signierter APK
-   lässt sich nicht als Update installieren.
-4. Tag setzen und pushen:
+Releases erstellt der Maintainer. Für Beitragende heißt das:
 
-   ```sh
-   git tag -a v1.1.0 -m "Version 1.1.0"
-   git push origin v1.1.0
-   ```
-
-5. Warten, bis der Workflow „Docker-Image“ für den Tag grün ist.
-6. GitHub-Release zum Tag anlegen, Notizen auf Englisch und Deutsch: was
-   neu ist, wie man aktualisiert, und den APK `meinEinkauf-<Version>.apk`
-   anhängen.
+- Pull Requests gehen an `main` dieses Repos. Die Version in
+  `app/pubspec.yaml` bitte nicht anheben, das passiert beim Release.
+- Angenommene Änderungen erscheinen mit dem nächsten Release. Der Pull
+  Request wird dann mit Hinweis auf die Version geschlossen. Er erscheint
+  als „geschlossen“, nicht als „gemergt“, der Commit behält aber den
+  Autor.
+- Jedes Release bekommt Notizen auf Englisch und Deutsch, ein mit dem
+  Release-Schlüssel signiertes APK `meinEinkauf-<Version>.apk` und die
+  Server-Images (siehe oben).

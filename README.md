@@ -78,6 +78,15 @@ The server also serves the web version at `/app/`.
 | [Shared package](shared/README.md) | Data model, sync protocol and crypto used by app and server |
 | [Contributing](CONTRIBUTING.md) | Rules, versioning scheme and release process (German) |
 
+## Get involved
+
+We'd love to hear from you: bugs, things that don't work well, wishes and
+ideas – no coding needed. [Report a bug](https://github.com/robatsh/meinEinkauf/issues/new?template=fehler.yml)
+or [share an idea](https://github.com/robatsh/meinEinkauf/issues/new?template=wunsch.yml)
+(English is fine). Pull requests are welcome too, see
+[Contributing](CONTRIBUTING.md). Security issues: please report privately,
+see [SECURITY.md](SECURITY.md).
+
 ## License
 
 meinEinkauf is released under the [MIT License](LICENSE). Third-party notices

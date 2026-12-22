@@ -137,7 +137,9 @@ void main() {
     expect(find.text('2 kg'), findsOneWidget);
     expect(find.text('Milch'), findsOneWidget);
 
-    // Abhaken
+    // Abhaken (Hilfe und „Einkaufen“ kosten Platz: erst hinscrollen)
+    await tester.ensureVisible(find.text('Milch'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Milch'));
     await tester.pumpAndSettle();
     expect(find.text('Erledigt (1)'), findsOneWidget);
@@ -211,6 +213,13 @@ void main() {
     await tester.tap(find.text('Rückgängig'));
     await tester.pumpAndSettle();
     expect(find.text('Milch'), findsOneWidget);
+
+    // „Einkaufen“ steht beschriftet unten und öffnet den Einkaufsmodus.
+    await tester.tap(find.widgetWithText(FilledButton, 'Einkaufen'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 / 1'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
 
     await tester.pumpWidget(const SizedBox());
     await db.close();

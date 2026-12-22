@@ -77,6 +77,15 @@ Der Server liefert auch die Webversion unter `/app/` aus.
 | [Gemeinsames Paket](shared/README.md) | Datenmodell, Sync-Protokoll und Verschlüsselung für App und Server |
 | [Mitmachen](CONTRIBUTING.md) | Regeln, Versionsschema und Release-Ablauf |
 
+## Mitmachen
+
+Wir freuen uns über jede Rückmeldung: Fehler, Dinge, die nicht gut
+funktionieren, Wünsche und Ideen – programmieren muss dafür niemand.
+[Fehler melden](https://github.com/robatsh/meinEinkauf/issues/new?template=fehler.yml)
+oder [Idee teilen](https://github.com/robatsh/meinEinkauf/issues/new?template=wunsch.yml).
+Pull Requests sind ebenfalls willkommen, siehe [Mitmachen](CONTRIBUTING.md).
+Sicherheitslücken bitte vertraulich melden, siehe [SECURITY.md](SECURITY.md).
+
 ## Lizenz
 
 meinEinkauf steht unter der [MIT-Lizenz](LICENSE). Hinweise zu

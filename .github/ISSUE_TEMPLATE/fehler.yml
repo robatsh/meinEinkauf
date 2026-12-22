@@ -1,0 +1,47 @@
+name: Fehler melden / Report a bug
+description: Etwas funktioniert nicht oder nicht gut. / Something doesn't work, or doesn't work well.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke, dass du dir die Zeit nimmst! Auch Kleinigkeiten und „das ist umständlich“ sind willkommen.
+        Thanks for taking the time! Small things and "this is awkward" are welcome too. English is fine.
+
+        **Sicherheitslücken bitte nicht hier melden**, sondern wie in [SECURITY.md](https://github.com/robatsh/meinEinkauf/blob/main/SECURITY.md) beschrieben.
+  - type: textarea
+    id: was
+    attributes:
+      label: Was ist passiert? / What happened?
+      description: Und was hättest du erwartet? / And what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: schritte
+    attributes:
+      label: So lässt es sich nachstellen / Steps to reproduce
+      placeholder: |
+        1. Liste öffnen …
+        2. …
+  - type: dropdown
+    id: wo
+    attributes:
+      label: Wo? / Where?
+      multiple: true
+      options:
+        - Android-App
+        - Webversion / web version
+        - Server
+        - Doku / docs
+        - Weiß nicht / not sure
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: 'App unter Profil → „Über meinEinkauf“, Server z. B. Image-Tag. / App: Profile → "Über meinEinkauf"; server: image tag.'
+      placeholder: z. B. 1.1.2
+  - type: textarea
+    id: mehr
+    attributes:
+      label: Sonst noch etwas? / Anything else?
+      description: Handymodell, Screenshots, Log-Auszüge (ohne Passwörter und Tokens). / Phone model, screenshots, logs (no passwords or tokens).

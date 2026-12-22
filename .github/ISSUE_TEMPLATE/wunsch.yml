@@ -1,0 +1,29 @@
+name: Wunsch oder Idee / Wish or idea
+description: Was fehlt dir, was könnte einfacher sein? / What's missing, what could be simpler?
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideen sind willkommen, auch unfertige. Am meisten hilft uns zu verstehen, **wofür** du es brauchst.
+        Ideas are welcome, even rough ones. What helps most is knowing **what for**. English is fine.
+  - type: textarea
+    id: wofuer
+    attributes:
+      label: Wofür? / What for?
+      description: Was möchtest du erreichen, was stört dich heute? / What do you want to do, what bothers you today?
+    validations:
+      required: true
+  - type: textarea
+    id: idee
+    attributes:
+      label: Deine Idee / Your idea
+      description: Wie könnte es aussehen? Gern auch mehrere Varianten. / How could it work? Several options are fine.
+  - type: dropdown
+    id: mithelfen
+    attributes:
+      label: Magst du mithelfen? / Would you like to help?
+      options:
+        - Nein, nur die Idee / No, just the idea
+        - Ich teste gern / Happy to test
+        - Ich würde es umsetzen / I'd like to implement it

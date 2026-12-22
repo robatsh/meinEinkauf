@@ -270,12 +270,6 @@ class _ListScreenState extends State<ListScreen> {
               appBar: AppBar(
                 title: _title(context, list),
                 actions: [
-                  if (list != null && open.isNotEmpty)
-                    IconButton(
-                      tooltip: 'Einkaufsmodus',
-                      icon: const Icon(Icons.shopping_cart_outlined),
-                      onPressed: () => _openShoppingMode(list.name),
-                    ),
                   if (list != null)
                     ListMenu(
                       db: db,
@@ -315,6 +309,27 @@ class _ListScreenState extends State<ListScreen> {
                             ],
                           ),
                   ),
+                  // Beschriftet statt nur Symbol in der Titelleiste, damit
+                  // man den Einkaufsmodus ohne Vorwissen findet. Bei offener
+                  // Tastatur ausgeblendet, damit die Eingabe Platz hat.
+                  if (list != null &&
+                      open.isNotEmpty &&
+                      MediaQuery.viewInsetsOf(context).bottom == 0)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.tonalIcon(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(52),
+                            textStyle: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          icon: const Icon(Icons.shopping_cart_outlined),
+                          label: const Text('Einkaufen'),
+                          onPressed: () => _openShoppingMode(list.name),
+                        ),
+                      ),
+                    ),
                   ItemInputBar(
                     key: _inputBar,
                     onAdd: _add,
@@ -464,6 +479,10 @@ class _Hint extends StatelessWidget {
             line(Icons.check_box_outlined, 'Artikel antippen: abhaken'),
             line(Icons.edit_outlined, 'Stift antippen: ändern oder löschen'),
             line(Icons.swipe_left, 'Nach links wischen: löschen'),
+            line(
+              Icons.shopping_cart_outlined,
+              '„Einkaufen“ unten: große Felder für den Laden',
+            ),
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
