@@ -9,7 +9,9 @@
 
 <p align="center">
   <a href="README.md">🇬🇧 English</a> ·
-  <a href="https://github.com/robatsh/meinEinkauf/releases">Download</a> ·
+  <a href="https://github.com/robatsh/meinEinkauf/releases/latest/download/meinEinkauf.apk"><b>Android-APK direkt laden</b></a> ·
+  <a href="https://raw.githubusercontent.com/robatsh/meinEinkauf/main/server/compose.image.yaml">Docker Compose</a> ·
+  <a href="https://github.com/robatsh/meinEinkauf/releases/latest">Release</a> ·
   <a href="server/README.md">Server betreiben</a> ·
   <a href="LICENSE">MIT-Lizenz</a>
 </p>
@@ -29,19 +31,35 @@ während ich schon im Laden bin. Heute läuft die gemeinsame Liste auf unserem
 eigenen Server. Zwischen den Regalen kann ich auch ohne Empfang abhaken.
 Was zu Hause noch dazukommt, sehe ich, sobald die Verbindung wieder steht.
 
+**Ein Docker-Container für viele Familien.** Wenn dein Server schon läuft, können auch Freunde und Nachbarn dort eigene Haushalte anlegen. Jeder Haushalt hat eigene Mitglieder, Listen und Schlüssel. Nur der Betreiber kümmert sich um Updates und Sicherungen.
+
 ## Funktionen
 
 | Was du vorhast | So geht’s |
 | --- | --- |
 | Allein einkaufen | Lokale Listen bleiben auf dem Android-Gerät oder im jeweiligen Browser. Du brauchst kein Konto. |
 | Am Rechner planen | Öffne die Web-App unter `/app/` auf eurem Server. Unter Windows, macOS und Linux reicht der Browser. Für dieselben Listen auf dem Handy meldest du dich dort am selben Server an und nutzt einen gemeinsamen Haushalt. |
-| Jemanden einladen | Als Haushaltsverwalter „Jemanden einladen“ wählen. Persönlichen Link verschicken oder den QR-Code in der Android-App scannen lassen. Eine Einladung gilt sieben Tage, einmalig und für alle Listen dieses Haushalts. |
+| Jemanden einladen | Jedes Haushaltsmitglied kann „Jemanden einladen“ wählen. Persönlichen Link verschicken oder den QR-Code in der Android-App scannen lassen. Eine Einladung gilt sieben Tage, einmalig und für alle Listen dieses Haushalts. |
 | Für mehrere Haushalte einkaufen | Die WG auf deinem Server und die Familie auf dem Server deiner Eltern passen in dieselbe App. Jeder Haushalt hat einen eigenen Schlüssel und gleicht Änderungen getrennt ab. Listen lassen sich zwischen Haushalten und lokalem Speicher verschieben. |
 | Im Laden abhaken | „2 kg Mehl“ eintippen, gleiche Artikel zusammenfassen und sehen, wer etwas eingetragen oder abgehakt hat. Im Einkaufsmodus bleiben die Schaltflächen groß und auf Android das Display an. |
 | Im Funkloch weiterarbeiten | Bereits geladene Listen bleiben bearbeitbar. Beim nächsten Abgleich führt die App Häkchen und Änderungen am Inhalt getrennt zusammen. |
 | Zurückblicken | Der Monatsrückblick zeigt häufige und doppelte Käufe sowie lange offene Artikel. Die Auswertung läuft lokal ohne Personenbezug. |
 
+### Details, die beim Einkaufen helfen
+
+- Auf der Tastatur geht es nach „Milch 2x“ mit Enter gleich zum nächsten Artikel. Auch „1,5 l Milch“ und „500g Mehl“ funktionieren.
+- Zwei Wünsche ergeben eine Zeile. Über den Stift kannst du einen davon ändern. Die Namen an den Artikeln lassen sich je Gerät ausblenden.
+- Erledigte Einträge kannst du entfernen, ohne den Monatsrückblick zu verlieren. Nimmst du einen Haken innerhalb von 24 Stunden zurück, korrigiert sich auch die Statistik.
+
+[Praxisfälle, Grenzen und zugehörige Tests](docs/funktionsuebersicht.md#praxisfragen)
+
 ## Loslegen
+
+Aktuelles Docker-Image abrufen und danach mit der [Compose-Datei](https://raw.githubusercontent.com/robatsh/meinEinkauf/main/server/compose.image.yaml) einrichten.
+
+```sh
+docker pull ghcr.io/robatsh/meineinkauf:latest
+```
 
 1. **Server starten.** Das [Docker-Compose-Beispiel](server/README.md#schnellstart-mit-fertigem-image)
    bringt Server, SQLite und Web-App für Linux auf x86-64 mit. Teste auf
@@ -49,12 +67,14 @@ Was zu Hause noch dazukommt, sehe ich, sobald die Verbindung wieder steht.
 2. **Zugang einrichten.** [Konto und Verwaltung einrichten](server/README.md#server-einrichten-schritt-für-schritt),
    Registrierung beschränken und [HTTPS für weitere Geräte](server/zugang.md) konfigurieren.
    Unter `/admin` verwaltest du auch SMTP, Anmeldesperren, Sicherungen und Rechtstexte.
-3. **Gemeinsam testen.** [Android-APK herunterladen](https://github.com/robatsh/meinEinkauf/releases)
+3. **Gemeinsam testen.** [Android-APK herunterladen](https://github.com/robatsh/meinEinkauf/releases/latest/download/meinEinkauf.apk)
    oder die Web-App öffnen. Haushalt anlegen, jemanden einladen und einen
    Artikel am Rechner eintragen. Hake ihn am Handy ab und prüfe den Abgleich.
 
-Nur ausprobieren? Starte mit einer lokalen Liste in der Android-App und
-verschiebe sie später in einen Haushalt.
+**Was passiert mit meinen bisherigen Listen?** Wenn noch kein Haushalt verbunden
+ist und du selbst einen anlegst, übernimmt er alle lokalen Listen dieses Geräts.
+Prüfe sie vor dem Einladen. Trittst du per Einladung bei, bleiben deine Listen
+lokal. Über „Verschieben …“ kannst du einzelne Listen teilen.
 
 ## Andere Apps verbinden
 
@@ -62,7 +82,9 @@ Unter **Haushalt → Verbundene Apps → API-Key erstellen** gibst du als
 Verwalter genau eine Liste frei. Eine Rezept-App darf Zutaten hinzufügen,
 aber keine Liste auslesen. Detaillierte Rückmeldungen zu ihren eigenen
 Artikeln sind standardmäßig aus. Pro Schlüssel lassen sich Tageslimit und
-Ablaufdatum setzen sowie der Zugang pausieren oder löschen.
+Ablaufdatum festlegen. Du kannst den Zugang pausieren oder löschen.
+Die Nutzungsübersicht zeigt für jeden Schlüssel über 90 Tage, wie viele
+Artikel eingetragen, gekauft oder gelöscht wurden.
 [API-Beispiele und Statusabfragen](docs/api-fuer-apps.md)
 
 ## Sicherheit und Wiederherstellung

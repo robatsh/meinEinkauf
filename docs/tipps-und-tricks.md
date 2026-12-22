@@ -135,8 +135,8 @@ zurück (`lib/data/review.dart`).
 
 | Kennzahl | Regel |
 | --- | --- |
-| Einkäufe | Abhaken mit weniger als **2 Stunden** Abstand gilt als ein Einkauf |
-| Vergleich | Gleich langer Zeitraum davor (Vormonat) |
+| Einkäufe | Erst bei **mehr als 2 Stunden** Abstand zwischen zwei Häkchen beginnt ein neuer Einkauf |
+| Vergleich | Vorheriger Kalendermonat, jeweils mit Anzahl der Einkäufe und Artikel |
 | Am häufigsten | Die 5 Artikel, die mehr als einmal gekauft wurden |
 | Doppelt gekauft | Derselbe Artikel bei zwei verschiedenen Einkäufen innerhalb von **3 Tagen**, typisch, wenn zwei Personen getrennt einkaufen |
 | Lange offen | Seit über **zwei Wochen** auf der Liste: „Noch gebraucht?“ |

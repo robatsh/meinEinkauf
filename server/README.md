@@ -11,7 +11,10 @@ beschreibt die Serverfunktionen für Haushalte und Betreiber.
 
 ## Was teilt ihr miteinander?
 
-Eine Instanz kann mehrere Haushalte bedienen. Die App verbindet auch Haushalte
+Ein Docker-Container kann viele Familien versorgen. Jede Familie legt auf
+derselben Instanz ihren eigenen Haushalt an und verwaltet ihre Mitglieder
+selbst. Listen und Schlüssel bleiben pro Haushalt getrennt. Updates und
+Datenbanksicherungen betreffen die ganze Instanz. Die App verbindet auch Haushalte
 verschiedener Server. Die [Serververwaltung](verwaltung.md) und die Verwaltung
 eines Haushalts sind getrennte Rollen. Eine Einladung per Link oder QR-Code
 gilt für den ganzen Haushalt. Für eine einzelne Liste kann ein Haushaltsverwalter
