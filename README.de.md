@@ -24,45 +24,72 @@
 
 ## Warum meinEinkauf?
 
-Die meisten Einkaufslisten-Apps wollen ein Konto in einer fremden Cloud,
-zeigen Werbung oder sammeln Daten. meinEinkauf macht es andersherum:
-
-- **Ohne Konto nutzbar.** Lokale Listen liegen auf dem Handy oder im
-  Browser – offline, ohne Anmeldung.
-- **Mit dem Haushalt teilen, über den eigenen Server.** Ein kleiner
-  Docker-Container mit SQLite, mehr nicht.
-- **Der Server kann deine Listen nicht lesen.** Listen und Artikel werden
-  auf dem Gerät verschlüsselt (AES-256-GCM). Der Server speichert nur
-  Verschlüsseltes.
-- **Anmelden, und alles ist da.** Wie bei einem Passwortmanager: Auf einem
-  neuen Handy oder im Browser anmelden, und alle Haushalte erscheinen –
-  die App sendet einen Anmeldenachweis. Nur bei der Umstellung eines alten
-  Kontos fragt sie, ob sie das Passwort über HTTPS senden darf.
-- **Kein Google, kein Tracking, keine Werbung.** Keine Play-Dienste, keine
-  Push-Dienste, keine Analyse. Der QR-Scanner basiert auf zxing-cpp.
+Mein Sohn wollte von zu Hause noch etwas auf den Einkaufszettel schreiben,
+während ich schon im Laden bin. Heute läuft die gemeinsame Liste auf unserem
+eigenen Server. Zwischen den Regalen kann ich auch ohne Empfang abhaken.
+Was zu Hause noch dazukommt, sehe ich, sobald die Verbindung wieder steht.
 
 ## Funktionen
 
-- 📝 Mehrere Listen, Artikel mit Menge und Einheit – „2 kg Mehl“ eintippen, die App zerlegt es
-- 🛒 Einkaufsmodus mit großen Bedienflächen; der Bildschirm bleibt an
-- 👨‍👩‍👧 Haushalte mit Mitgliedern, Rollen und Einladungen per Link oder QR-Code
-- 🔄 Abgleich nahezu in Echtzeit, offline weiterarbeiten, Zusammenführen pro Feld ohne Konflikte
-- 🔐 Ende-zu-Ende-Verschlüsselung, optionale Zwei-Faktor-Anmeldung (Authenticator-App oder E-Mail), Wiederherstellungsschlüssel
-- 🔗 API-Keys: Andere Apps (etwa eine Rezept-App) setzen Artikel auf eine Liste – weiterhin Ende-zu-Ende-verschlüsselt
-- 📊 Monatsrückblick: was am häufigsten, was doppelt gekauft wurde
-- 🎨 Material You, folgt hellem/dunklem Modus und den Systemfarben
-- 🛠️ Verwaltung für Betreiber: Registrierung, SMTP, Aufräumen, Schutz vor Angriffen, Sicherungen, Rechtstexte
+| Was du vorhast | So geht’s |
+| --- | --- |
+| Allein einkaufen | Lokale Listen bleiben auf dem Android-Gerät oder im jeweiligen Browser. Du brauchst kein Konto. |
+| Am Rechner planen | Öffne die Web-App unter `/app/` auf eurem Server. Unter Windows, macOS und Linux reicht der Browser. Für dieselben Listen auf dem Handy meldest du dich dort am selben Server an und nutzt einen gemeinsamen Haushalt. |
+| Jemanden einladen | Als Haushaltsverwalter „Jemanden einladen“ wählen. Persönlichen Link verschicken oder den QR-Code in der Android-App scannen lassen. Eine Einladung gilt sieben Tage, einmalig und für alle Listen dieses Haushalts. |
+| Für mehrere Haushalte einkaufen | Die WG auf deinem Server und die Familie auf dem Server deiner Eltern passen in dieselbe App. Jeder Haushalt hat einen eigenen Schlüssel und gleicht Änderungen getrennt ab. Listen lassen sich zwischen Haushalten und lokalem Speicher verschieben. |
+| Im Laden abhaken | „2 kg Mehl“ eintippen, gleiche Artikel zusammenfassen und sehen, wer etwas eingetragen oder abgehakt hat. Im Einkaufsmodus bleiben die Schaltflächen groß und auf Android das Display an. |
+| Im Funkloch weiterarbeiten | Bereits geladene Listen bleiben bearbeitbar. Beim nächsten Abgleich führt die App Häkchen und Änderungen am Inhalt getrennt zusammen. |
+| Zurückblicken | Der Monatsrückblick zeigt häufige und doppelte Käufe sowie lange offene Artikel. Die Auswertung läuft lokal ohne Personenbezug. |
 
 ## Loslegen
 
-**Nur die App:** APK unter [Releases](https://github.com/robatsh/meinEinkauf/releases) herunterladen und
-mit lokalen Listen starten. Kein Server nötig.
+1. **Server starten.** Das [Docker-Compose-Beispiel](server/README.md#schnellstart-mit-fertigem-image)
+   bringt Server, SQLite und Web-App für Linux auf x86-64 mit. Teste auf
+   demselben Rechner unter `http://127.0.0.1:18080/app/`.
+2. **Zugang einrichten.** [Konto und Verwaltung einrichten](server/README.md#server-einrichten-schritt-für-schritt),
+   Registrierung beschränken und [HTTPS für weitere Geräte](server/zugang.md) konfigurieren.
+   Unter `/admin` verwaltest du auch SMTP, Anmeldesperren, Sicherungen und Rechtstexte.
+3. **Gemeinsam testen.** [Android-APK herunterladen](https://github.com/robatsh/meinEinkauf/releases)
+   oder die Web-App öffnen. Haushalt anlegen, jemanden einladen und einen
+   Artikel am Rechner eintragen. Hake ihn am Handy ab und prüfe den Abgleich.
 
-**Gemeinsame Listen:** eigenen Server mit Docker Compose betreiben. Ein
-fertiges Image gibt es als `ghcr.io/robatsh/meineinkauf` – siehe
-[Schnellstart](server/README.md#schnellstart-mit-fertigem-image) oder die
-[Schritt-für-Schritt-Anleitung](server/README.md#server-einrichten-schritt-für-schritt).
-Der Server liefert auch die Webversion unter `/app/` aus.
+Nur ausprobieren? Starte mit einer lokalen Liste in der Android-App und
+verschiebe sie später in einen Haushalt.
+
+## Andere Apps verbinden
+
+Unter **Haushalt → Verbundene Apps → API-Key erstellen** gibst du als
+Verwalter genau eine Liste frei. Eine Rezept-App darf Zutaten hinzufügen,
+aber keine Liste auslesen. Detaillierte Rückmeldungen zu ihren eigenen
+Artikeln sind standardmäßig aus. Pro Schlüssel lassen sich Tageslimit und
+Ablaufdatum setzen sowie der Zugang pausieren oder löschen.
+[API-Beispiele und Statusabfragen](docs/api-fuer-apps.md)
+
+## Sicherheit und Wiederherstellung
+
+- Beim normalen Abgleich verschlüsselt die App Listen und Artikel Ende zu Ende.
+  Der Server verarbeitet Kontodaten, Haushaltsnamen, Mitgliedschaften und technische
+  Metadaten. Die Betreiberrolle allein gewährt keine Haushaltsmitgliedschaft.
+- **Sonderfall API:** Eingereichte Artikel liegen kurz im Arbeitsspeicher des
+  Servers im Klartext vor. Er verschlüsselt sie vor dem Speichern für die
+  Haushaltsgeräte. Ein Gerät übernimmt sie beim nächsten Abgleich.
+- Die optionale Zwei-Faktor-Anmeldung nutzt eine Authenticator-App oder E-Mail.
+  Die zehn Einmalcodes ersetzen den zweiten Faktor. Der **Wiederherstellungsschlüssel**
+  im Profil hilft nach einem Passwort-Reset, wenn kein Gerät mehr angemeldet ist.
+  Bewahre ihn getrennt auf. Eine Datenbanksicherung allein entschlüsselt keine Listen.
+- Unter „Meine Geräte“ kannst du verlorene Geräte abmelden. Der Schlüsselwechsel
+  beim Abgleich schützt künftige Änderungen. Bereits übertragene Daten können
+  auf dem alten Gerät bleiben.
+
+Keine Werbung, kein Tracking, keine Google-Play-Dienste. Der QR-Scanner nutzt zxing-cpp.
+
+## Ausblick
+
+Für die nächste Diskussion gibt es zwei öffentliche Vorschläge,
+[eine MCP-Anbindung](https://github.com/robatsh/meinEinkauf/issues/1) und
+[einen Alexa-Skill](https://github.com/robatsh/meinEinkauf/issues/2).
+Beides sind Ideen ohne zugesagten Termin. Wer heute eine eigene Anwendung
+anbinden möchte, kann die Listen-API nutzen.
 
 ## Dokumentation
 
